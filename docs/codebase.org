@@ -98,13 +98,21 @@ time.
 # nixos-facts/frobnicate-server.nix:
 { config, ... }:
 {
-  services.frobnicate.nextcloudUrl =
+  hodon.services.frobnicate.nextcloudUrl =
     "https://${config.hodon.services.nextcloud.name}.${config.hodon.name}.hodon.internal";
 }
 #+end_src
 
-Hypothetically, the facts file could also look for anything else in the facts,
-such as users and other hosts.
+The facts file could also look for anything else in the facts, such as users and
+other hosts.
+
+Systems will only import all of the facts that matches their types.  So a NixOS
+host imports all ~nixos-facts~, ~system-facts~, and ~agnostic-facts~.  Darwin
+does ~darwin-facts~, ~system-facts~, and ~agnostic-facts~.  Home Manager does
+~home-facts~ and ~agnostic-facts~.
+
+The general hodon is evaluated by various generic needs, and imports all
+~agnostic-facts~.
 
 **** Service Profiles
 
