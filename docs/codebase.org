@@ -10,7 +10,9 @@ This document describes general patterns and locations in the codebase.
 
 * File Layout
 
-** Modules and Profiles
+** Facts, Modules, and Profiles
+
+*** Taxonomy
 
 There are two axes of Nix files that influence configuration.  On one axis, we
 have ~module~ / ~profile~.  On the other is the Nix system involved.
@@ -45,17 +47,202 @@ is expected to have already been imported.
 A ~nixos-profiles/nextcloud.nix~ (yes, you can have both) would lay down the
 configuration for ~nextcloud~ and install it on the host that imported the file.
 
-# Implement: Currently we have nothing using the `-facts` suffix.  In
-# nix-config, this would done as a suffix on the Nix file itself.  We expect
-# hodix to be dominated by this, practically speaking.  Thus they should get
-# their own directory.
 The exception for profiles is anything suffixed with ~-facts~ (e.g.
-~nixos-facts/nextcloud.nix~).  These will be imported on all ~hodix~ managed
-hosts, and it inspects ~config.hodix~ to decide what to do.  This is how ~hodix~
-applies facts across many hosts.  We still call these profiles because they are
-applying configuration, instead of declaring what configuration could be
-applied.
+~abstract-facts/nextcloud.nix~).  A fact file is specifically about generating
+configuration _from_ facts, and not necessarily applying configuration _to_
+facts.  Anything that wishes to apply _to_ facts is necessarily a ~profile~,
+because including such a profile would imply configuration updates.
 
+Facts will be imported on all ~hodix~ managed hosts, and they inspect
+~config.hodix~ to decide what to do.  This is how ~hodix~ applies facts across
+many hosts.  We still call these profiles because they are applying
+configuration, instead of declaring what configuration could be applied.
+
+Part of this taxonomy is enforced behavior.  Modules and Facts get imported
+automatically, or near-automatically.  Profiles are selectively pulled in.  We
+expect this pattern to extend to any individual hodon repository.  This also
+means that nearly any well authored file in a hodon is automatically ready for
+contribution back to ~hodix~.
+
+*** Defining a Service
+
+For this section, we'll use ~frobnicator~ as our fictitious server.  We'll
+assume a NixOS specific service.
+
+The things that must be accomplished:
+
+1. Define all service options needed, if any.
+2. Define all service's facts needed, if any.
+3. Define the service's configuration, and turn it on.
+
+**** Service Options
+
+These are declared as generically as possible via the appropriate
+~nixos-modules/frobnicate-server.nix~.  This is covered in NixOS documentation.
+
+**** Service Facts
+
+Under ~nixos-facts/frobnicate-server.nix~, define how the service reads in
+Facts.  For example, if ~frobnicate~ needs to connect to another service, such
+as ~nextcloud~, it will need to query the Facts to determine where ~nextcloud~
+is at, or at the very least the FQDN to use, which it cannot know in any generic
+sense.  Without such facts, an FQDN for ~nextcloud~ can only ever get as
+specific as ~nextcloud.<hodon-name>.hodon.internal~, but it could also be under
+any other name too.
+
+If the service needs to _expose_ new Facts options, that should also be done
+here.  In this way, ~facts~ files works like a Module and a Profile at the same
+time.
+
+#+begin_src nix :results none :exports code
+# nixos-facts/frobnicate-server.nix:
+{ config, ... }:
+{
+  services.frobnicate.nextcloudUrl =
+    "https://${config.hodon.services.nextcloud.name}.${config.hodon.name}.hodon.internal";
+}
+#+end_src
+
+Hypothetically, the facts file could also look for anything else in the facts,
+such as users and other hosts.
+
+**** Service Profiles
+
+A profile applies a configuration from the act of including it.  This might also
+apply into facts, since facts are just more options we can set.
+
+#+begin_src nix :results none :exports code
+# nixos-profiles/frobnicate-server.nix:
+{ config, ... }: {
+  services.frobnicate = {
+    enable = true;
+    https = true;
+  };
+  services.https.services.frobnicate.enable = true;
+  hodon.serviceAccounts."${config.hodix.hostName}-frobnicate-server" = {
+    enable = true;
+    consumers = [ config.hodix.hostName ];
+  };
+  hodon.groups.frobnicate-viewers = {};
+  hodon.groups.frobnicate-admins = {};
+}
+#+end_src
+
+*** Abstracting Facts
+
+Facts are not strictly required to be abstract, but an abstract value should be
+provided whenever possible.  For example, ~hodix~ works a lot with an LDAP
+server as its system of record.  There is a facts layer for LDAP users, groups,
+and any other constructs we need.  Above LDAP facts, there is also a global
+notion of users, groups, and pretty much anything else we would want to see
+represented in LDAP, but independent of LDAP.
+
+Keeping facts abstract means that we can reason about the system without having
+to reason about any one specific technology.  Reasoning about a user in a
+general sense is very easy.  Reasoning about an LDAP user requires understanding
+~inetOrgPerson~, LDAP scoping, mating membership attributes via ~memberOf~ and
+~member~, and so on.  We could have multiple authentication mechanisms or
+multiple places that users manifest.  A service might not have LDAP or OIDC
+authentication at all, but instead internal representations of users.  We could
+map users in a specific group to manifest on that server specifically,
+independent of what exists in our OpenLDAP server.
+
+~hodix~ ships with a few core facts which can be extended like any other Nix
+module.
+
+*** Core Facts
+
+**** Users
+
+#+begin_src nix :results none :exports code
+{
+  hodon.users = {
+    ada.fullName = "Ada Lovelace";
+    barbara.fullName = "Barbara Liskov";
+    charles = {
+      fullName = "Charles Babbage";
+      # The user remains in the system, but is inactive.
+      enable = false;
+    };
+  };
+}
+#+end_src
+
+**** Groups
+
+#+begin_src nix :results none :exports code
+{
+  hodon.groups = {
+    nextcloud-admins = {
+      members = [
+        "barbara"
+      ];
+    };
+    nextcloud-users = {
+      members = [
+        "ada"
+      ];
+      groups = [
+        # The entire group is considered a member.
+        "nextcloud-admins"
+      ];
+    };
+  };
+}
+#+end_src
+
+Services that need to read membership from groups should query a group's
+computed ~allMembers~.  Membership is computed statically at the Nix layer,
+instead of relying on a system's support for group nesting.
+
+**** Secrets
+
+Like the other facts here, these are global notions.  However we need to ensure
+they only show up on certain hosts as the same secrets.  To ensure different
+secrets, use different names.  Typically this means prefixing with your
+~hodix.hostName~.
+
+#+begin_src nix :results none :exports code
+{ config, ... }: {
+  hodon.secrets = {
+    # Derived from the account the Nextcloud profile declares.  Nobody writes
+    # these by hand.
+    "${config.hodix.hostName}-nextcloud-password" = {
+      consumers = [
+        # The LDAP host.  hodix adds it to every account password.
+        "balcony"
+        "shed"
+      ];
+    };
+    # Derived the same way from the frobnicate profile on shed.
+    "${config.hodix.hostName}-frobnicate-server-password" = {
+      consumers = [
+        "balcony"
+        "shed"
+      ];
+    };
+  };
+}
+#+end_src
+
+**** Service Accounts
+
+#+begin_src nix :results none :exports code
+# In nixos-profiles/nextcloud-server.nix:
+{ config, ... }: {
+  hodon.serviceAccounts = {
+    # Typically defined from the Nextcloud profile.
+    "${config.hodix.hostName}-nextcloud" = {
+      consumers = [ config.hodix.hostName ];
+    };
+  };
+}
+#+end_src
+
+**** Services
+
+Services themselves are also core facts but this is covered in
+[[*Defining a Service]].
 
 * Hodon
 
