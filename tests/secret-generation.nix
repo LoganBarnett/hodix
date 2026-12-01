@@ -65,7 +65,7 @@ pkgs.runCommand "generated-passwords-end-without-a-newline"
       pkgs.jq
     ];
     manifest = tools.manifest;
-    generate = tools.generate;
+    ragenix = lib.getExe tools.ragenix-rekey;
     passwords = lib.concatStringsSep " " passwords;
   }
   ''
@@ -78,13 +78,7 @@ pkgs.runCommand "generated-passwords-end-without-a-newline"
     jq --arg identity "$PWD/master.key" \
       '.masterIdentities = [ { identity: $identity, pubkey: null } ]' \
       "$manifest" > manifest.json
-    # The ragenix-rekey program isn't a direct binary but a wrapper that builds
-    # and supplies a `--manifest` argument.  Since we need our own manifest, we
-    # need to call the binary directly with the one we built.  See
-    # https://github.com/LoganBarnett/agenix-rekey/issues/1 for addressing this.
-    binary=$(grep --only-matching '/nix/store/[^ ]*/bin/ragenix-rekey' \
-      "$generate/bin/agenix-generate")
-    "$binary" --manifest manifest.json --no-prompt generate
+    "$ragenix" --manifest manifest.json --no-prompt generate
     status=0
     for file in $passwords; do
       age --decrypt --identity master.key "$file" > plain

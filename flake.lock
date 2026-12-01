@@ -33,11 +33,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1787874170,
-        "narHash": "sha256-xqN/9IZW+1RECOW0nInK+1tCtDNIjZChUt3XQ2EbqV8=",
+        "lastModified": 1796091591,
+        "narHash": "sha256-MAeswybvFDCiRS2FqqNiPRQ21P27hkRUnxEC7pUdcis=",
         "owner": "LoganBarnett",
         "repo": "agenix-rekey",
-        "rev": "40cec911fb0cc27a40ee88b9c3e3959518037e51",
+        "rev": "9ad49075c04b21b9c666aeaee4a3fd375793fff4",
         "type": "github"
       },
       "original": {
