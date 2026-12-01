@@ -95,11 +95,24 @@ here.  In this way, ~facts~ files works like a Module and a Profile at the same
 time.
 
 #+begin_src nix :results none :exports code
-# nixos-facts/frobnicate-server.nix:
+# agnostic-facts/frobnicate-server.nix declares frobnicate's facts.
+{ config, lib, ... }:
+{
+  options.hodon.services.frobnicate = service {
+    core = false;
+    nextcloudUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://nextcloud.${config.hodon.domain}";
+      description = "Where frobnicate reaches Nextcloud.";
+    };
+  };
+}
+
+# nixos-facts/frobnicate-server.nix maps the facts onto the service.
 { config, ... }:
 {
-  hodon.services.frobnicate.nextcloudUrl =
-    "https://${config.hodon.services.nextcloud.name}.${config.hodon.name}.hodon.internal";
+  services.frobnicate.nextcloudUrl =
+    config.hodon.services.frobnicate.nextcloudUrl;
 }
 #+end_src
 
