@@ -203,6 +203,25 @@ Services that need to read membership from groups should query a group's
 computed ~allMembers~.  Membership is computed statically at the Nix layer,
 instead of relying on a system's support for group nesting.
 
+**** Service Accounts
+
+#+begin_src nix :results none :exports code
+# In nixos-profiles/nextcloud-server.nix:
+{ config, ... }: {
+  hodon.serviceAccounts = {
+    # Typically defined from the Nextcloud profile.
+    "${config.hodix.hostName}-nextcloud" = {
+      consumers = [ config.hodix.hostName ];
+    };
+  };
+}
+#+end_src
+
+**** OpenLDAP
+
+A layer exists to map [[*Users][Users]], [[*Groups][Groups]], and [[*Service Accounts][Service Accounts]] to OpenLDAP, in
+conjunction with [[*Secrets: Agenix][Secrets Agenix]].
+
 **** Secrets
 
 Like the other facts here, these are global notions.  However we need to ensure
@@ -233,19 +252,6 @@ secrets, use different names.  Typically this means prefixing with your
 }
 #+end_src
 
-**** Service Accounts
-
-#+begin_src nix :results none :exports code
-# In nixos-profiles/nextcloud-server.nix:
-{ config, ... }: {
-  hodon.serviceAccounts = {
-    # Typically defined from the Nextcloud profile.
-    "${config.hodix.hostName}-nextcloud" = {
-      consumers = [ config.hodix.hostName ];
-    };
-  };
-}
-#+end_src
 
 **** Services
 
