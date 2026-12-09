@@ -176,9 +176,12 @@ in
   };
   testAnExplicitRootWins = {
     expr =
-      (nixos {
-        imports = [ withRoot ];
-        hodon.rootCertificate = certificate "elsewhere";
+      (hodix.lib.mkHodon {
+        modules = [
+          ./home.nix
+          withRoot
+          { hodon.rootCertificate = certificate "elsewhere"; }
+        ];
       }).hodon.rootCertificate;
     expected = certificate "elsewhere";
   };

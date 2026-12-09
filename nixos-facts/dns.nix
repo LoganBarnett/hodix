@@ -12,7 +12,7 @@ let
   inherit (config) hodon;
   ipv4 = import ../lib/ipv4.nix { inherit lib; };
   dns = hodon.services.dns;
-  here = dns.enable && dns.host == config.hodix.hostName;
+  here = dns.enable && dns.hostName == config.hodix.hostName;
   host = config.hodix.host;
   zone =
     "127.0.0.1:${toString (lib.head config.services.dnsmasq.settings.port)}";

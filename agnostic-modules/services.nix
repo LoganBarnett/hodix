@@ -1,5 +1,5 @@
-# Where each service runs.  A service is on and at `hodon.defaultHost` unless
-# its own facts say otherwise.  See the Services section of USAGE.org.
+# Where each service runs.  A service is on and at `hodon.defaultHostName`
+# unless its own facts say otherwise.  See the Services section of USAGE.org.
 { config, lib, ... }:
 let
   inherit (lib) mkOption types;
@@ -14,24 +14,25 @@ let
         type = types.bool;
         default = core;
         description = ''
-          Whether the hodon has the service.  hodix runs it when `host` is a
-          host hodix manages, and someone keeps it aligned to the facts by hand
-          otherwise.  False means the hodon does without it.
+          Whether the hodon has the service.  hodix runs it when `hostName`
+          names a host hodix manages, and someone keeps it aligned to the facts
+          by hand otherwise.  False means the hodon does without it.
         '';
       };
-      host = mkOption {
+      hostName = mkOption {
         type = types.str;
-        default = cfg.defaultHost;
-        defaultText = lib.literalMD "`hodon.defaultHost`";
+        default = cfg.defaultHostName;
+        defaultText = lib.literalMD "`hodon.defaultHostName`";
         description = "The `hodon.hosts` entry the service is at.";
       };
     };
 
   serviceFailures =
     name: service:
-    lib.optional (service.host != cfg.defaultHost && !known service.host)
-      "hodon.services.${name}.host names `${
-        service.host
+    lib.optional
+      (service.hostName != cfg.defaultHostName && !known service.hostName)
+      "hodon.services.${name}.hostName names `${
+        service.hostName
       }`, which is not in hodon.hosts.";
 
   # Leases name the resolver and come from a fixed address, so both hosts
@@ -41,13 +42,14 @@ let
       inherit (cfg.services) dhcp dns;
       addressless = name: known name && cfg.hosts.${name}.ipv4.address == null;
     in
-    lib.optional (
-      dhcp.enable && addressless dhcp.host
-    ) "hodon.services.dhcp is at `${dhcp.host}`, which has no fixed address."
+    lib.optional (dhcp.enable && addressless dhcp.hostName)
+      "hodon.services.dhcp is at `${
+        dhcp.hostName
+      }`, which has no fixed address."
     ++
-      lib.optional (dhcp.enable && dns.enable && addressless dns.host)
+      lib.optional (dhcp.enable && dns.enable && addressless dns.hostName)
         "hodon.services.dns is at `${
-          dns.host
+          dns.hostName
         }`, which has no fixed address, so DHCP cannot hand it out.";
 
   # A profile is spelled out into list groups before blocky sees it, so every

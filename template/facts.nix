@@ -2,7 +2,7 @@
 {
   hodon = {
     name = "home";
-    defaultHost = "balcony";
+    defaultHostName = "balcony";
     networks.main.ipv4 = {
       cidr = "10.10.0.0/24";
       # The router.  It keeps carrying the network to the Internet.

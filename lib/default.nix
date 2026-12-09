@@ -1,6 +1,7 @@
 {
   lib,
   agnosticModules,
+  agnosticFacts,
   hostModules,
   inputs,
 }:
@@ -50,7 +51,8 @@ in
   #                             # defect and lists every one.
   #     module;                 # The facts as one module, `config.hodon` in a
   #                             # host.
-  #     forHost = name: ...;    # `module` plus the host's own identity.
+  #     forHost = name: ...;    # `module`, the host's own identity, and the
+  #                             # check that the host writes no fact.
   #     nixosConfigurations;    # With `hosts`.  One per NixOS host.
   #     darwinConfigurations;   # With `hosts`.  One per nix-darwin host.
   #     agenix-rekey;           # With `hosts`.  Reading it needs `self`.
@@ -70,6 +72,7 @@ in
     let
       all =
         agnosticModules
+        ++ agnosticFacts
         ++ modules
         ++ lib.optional (self != null) {
           # A path, as a `./secrets` literal in the flake would be.  The
@@ -94,9 +97,38 @@ in
           # Type checks are lazy, so a malformed host stays hidden until it is
           # read.
           builtins.deepSeq evaluated.config.hodon evaluated.config.hodon;
+      # Every host reads the same facts, so a `hodon` value a host's own
+      # modules set shows as a difference from the hodon-level evaluation.
+      # The message names the host and the facts that differ.  Naming the file
+      # that wrote one needs the module system's definition locations, and is
+      # left for later.
+      factsAreUniversal =
+        name:
+        { config, options, ... }:
+        let
+          facts = evaluated.config.hodon;
+          differing = lib.filter (fact: config.hodon.${fact} != facts.${fact}) (
+            lib.attrNames facts
+          );
+        in
+        {
+          # A bare evalModules has no assertions option.  The guard sits under
+          # `config` because a module whose own attribute names depend on
+          # `options` is an infinite recursion.
+          config = lib.optionalAttrs (options ? assertions) {
+            assertions = [
+              {
+                assertion = differing == [ ];
+                message = "`${name}` sets ${
+                  lib.concatMapStringsSep ", " (fact: "hodon.${fact}") differing
+                }, and a host's configuration never writes a fact.  Facts are written in facts.nix and derived in agnostic-facts.";
+              }
+            ];
+          };
+        };
       # The module plus the identity of the host being built.
       forHost = name: {
-        imports = all;
+        imports = all ++ [ (factsAreUniversal name) ];
         hodix.hostName = name;
       };
       # The hosts built for one platform, told apart by their system's suffix.

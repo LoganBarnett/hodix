@@ -40,7 +40,7 @@ let
   # The least a hodon needs besides its name, so a rejection is about the name.
   # The host has no address, so the network services are off.
   minimal.hodon = {
-    defaultHost = "balcony";
+    defaultHostName = "balcony";
     hosts.balcony.system = "x86_64-linux";
     services = {
       dhcp.enable = false;

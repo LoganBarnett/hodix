@@ -34,19 +34,19 @@ Every service hodix knows is then running on it.
 * Services
 
 Every service has two facts under ~hodon.services.<name>~.  ~enable~ says
-whether hodix runs it.  ~host~ says where it is.  A core service such as the
-directory is on at ~hodon.defaultHost~ unless the facts say otherwise, so the
-one-machine hodon declares nothing about services.  An optional service is off
-and nowhere until it is given a host.
+whether hodix runs it.  ~hostName~ says where it is.  A core service such as the
+directory is on at ~hodon.defaultHostName~ unless the facts say otherwise, so
+the one-machine hodon declares nothing about services.  An optional service is
+off and nowhere until it is given a host.
 
-To select a host outside of ~hodon.defaultHost~:
+To select a host outside of ~hodon.defaultHostName~:
 
 #+begin_src nix :exports code
 {
-  hodon.services.ldap.host = "shed";
+  hodon.services.ldap.hostName = "shed";
 }
 #+end_src
 
-~hodon.defaultHost~ is read by those defaults.  Moving a service is one fact,
-and clients follow the service's name rather than the machine's.
+~hodon.defaultHostName~ is read by those defaults.  Moving a service is one
+fact, and clients follow the service's name rather than the machine's.
 

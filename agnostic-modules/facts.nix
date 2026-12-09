@@ -430,14 +430,20 @@ let
     (lib.optional (
       !lib.allUnique cfg.hostnames.pool
     ) "hodon.hostnames.pool lists a name more than once.")
-    (lib.optional (!(cfg.hosts ? ${cfg.defaultHost}))
-      "hodon.defaultHost names `${
-        cfg.defaultHost
+    (lib.optional (!(cfg.hosts ? ${cfg.defaultHostName}))
+      "hodon.defaultHostName names `${
+        cfg.defaultHostName
       }`, which is not in hodon.hosts."
     )
-    (lib.optional (
-      cfg.hosts ? ${cfg.defaultHost} && !cfg.hosts.${cfg.defaultHost}.managed
-    ) "hodon.defaultHost names `${cfg.defaultHost}`, which is not managed.")
+    (lib.optional
+      (
+        cfg.hosts ? ${cfg.defaultHostName}
+        && !cfg.hosts.${cfg.defaultHostName}.managed
+      )
+      "hodon.defaultHostName names `${
+        cfg.defaultHostName
+      }`, which is not managed."
+    )
   ];
 in
 {
@@ -457,12 +463,12 @@ in
       description = "The hodon's internal domain, `<name>.hodon.internal`.";
       value = "${cfg.name}.${internalDomain}";
     };
-    defaultHost = mkOption {
+    defaultHostName = mkOption {
       type = types.str;
       example = "balcony";
       description = ''
-        The host a service runs on unless its own `host` says otherwise.  It
-        is a host hodix manages.  Nothing else reads it.
+        The host a service runs on unless its own `hostName` says otherwise.
+        It is a host hodix manages.  Nothing else reads it.
       '';
     };
     hostnames = {

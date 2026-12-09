@@ -9,7 +9,10 @@ let
   dns = hodon.services.dns;
   # Where devices reach the hodon's DNS.  Null when hodix knows no address.
   resolver =
-    if dns.enable then hodon.hosts.${dns.host}.ipv4.address or null else null;
+    if dns.enable then
+      hodon.hosts.${dns.hostName}.ipv4.address or null
+    else
+      null;
   fixed = lib.filterAttrs (
     _: interface:
     interface.ipv4.address != null && hodon.networks ? ${interface.network}

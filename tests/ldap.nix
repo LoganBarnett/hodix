@@ -288,7 +288,7 @@ in
           system = "x86_64-linux";
           interfaces.main.ipv4.address = "10.10.0.10";
         };
-        hodon.services.ldap.host = "shed";
+        hodon.services.ldap.hostName = "shed";
       }).services.openldap.enable;
     expected = false;
   };
@@ -297,7 +297,7 @@ in
       (balconyWith {
         hodon.services.ldap = {
           enable = false;
-          host = "printer";
+          hostName = "printer";
         };
       }).services.openldap.enable;
     expected = false;

@@ -145,13 +145,13 @@ entropy.
 
 *** Non-Default Host
 
-~hodon.services.ldap.host~ defaults to ~hodon.defaultHost~.
+~hodon.services.ldap.hostName~ defaults to ~hodon.defaultHostName~.
 
 Moving it is one fact:
 
 #+begin_src nix :exports code
 {
-  hodon.services.ldap.host = "shed";
+  hodon.services.ldap.hostName = "shed";
 }
 #+end_src
 
@@ -167,7 +167,7 @@ If you desire to hand-manage your LDAP directory, you can disable it thusly:
   };
   hodon.services.ldap = {
     enable = false;
-    host = "clickops-ldap";
+    hostName = "clickops-ldap";
   };
 }
 #+end_src

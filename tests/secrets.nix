@@ -71,11 +71,30 @@ let
     map (entry: entry.message) (
       lib.filter (entry: !entry.assertion) configuration.assertions
     );
-  # A host with no key, holding one secret.
-  keyless = {
-    hodon.hosts.balcony.sshHostKey = lib.mkForce null;
-    age.secrets.example = { };
+  # A hodon whose default host has no key, since a host cannot unset a fact
+  # itself.
+  keylessHome = hodix.lib.mkHodon {
+    modules = [
+      ./home.nix
+      { hodon.hosts.balcony.sshHostKey = lib.mkForce null; }
+    ];
   };
+  keyless =
+    extra:
+    (nixpkgs.lib.nixosSystem {
+      specialArgs = hodix.lib.specialArgs;
+      modules = [
+        hodix.nixosModules.default
+        ../system-facts/host.nix
+        ../system-facts/secrets.nix
+        (keylessHome.forHost "balcony")
+        settings
+        { system.stateVersion = "26.05"; }
+        extra
+      ];
+    }).config;
+  # One secret, for the keyless host to hold.
+  example.age.secrets.example = { };
 in
 {
   testRekeyedSecretsAreStoredPerHost = {
@@ -118,7 +137,7 @@ in
           {
             hodon = {
               name = "home";
-              defaultHost = "balcony";
+              defaultHostName = "balcony";
               hosts.balcony.system = "x86_64-linux";
               # The host has no address, so the network services are off.
               services = {
@@ -155,14 +174,14 @@ in
   };
   testAHostWithoutAKeyCannotHoldASecret = {
     expr = lib.any (lib.hasInfix "sshHostKey") (
-      failedAssertions (nixos keyless)
+      failedAssertions (keyless example)
     );
     expected = true;
   };
   testAnIntermediaryNeedsNoHostKey = {
     expr = lib.any (lib.hasInfix "sshHostKey") (
-      failedAssertions (nixos {
-        imports = [ keyless ];
+      failedAssertions (keyless {
+        imports = [ example ];
         age.secrets.example.intermediary = true;
       })
     );
