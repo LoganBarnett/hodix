@@ -25,8 +25,7 @@ import.
 Profiles provide that activation.  Importing a profile means you wish to turn it
 on, and apply its effects.  This can stand up servers, populate databases, and
 even manage your DNS records with your registrar.  Some profiles will have
-functionality built in to conditionally activate.  Much of the ~hodix~ profiles
-work this way by inspecting ~facts~ to determine a configuration state.
+functionality built in to conditionally activate.
 
 The Nix system refers to which harness (for lack of a better term) the
 configuration is working with:
@@ -40,23 +39,31 @@ configuration is working with:
 | Any system                 | agnostic         |
 
 Together you combine these, system first and then module/profile.  So
-~nixos-modules/nextcloud.nix~ contains a module whose returned ~attrset~ only
+~nixos-modules/frobnicator-server.nix~ contains a module whose returned ~attrset~ only
 has ~config~, ~imports~, and ~options~.  Importing it causes no change, and it
 is expected to have already been imported.
 
-A ~nixos-profiles/nextcloud.nix~ (yes, you can have both) would lay down the
-configuration for ~nextcloud~ and install it on the host that imported the file.
+A ~nixos-profiles/frobnicator-server.nix~ (yes, you can have both) can set things that
+you don't need tied to facts.  They are just settings that get manifested by
+virtue of importing the file.
 
-The exception for profiles is anything suffixed with ~-facts~ (e.g.
-~abstract-facts/nextcloud.nix~).  A fact file is specifically about generating
-configuration _from_ facts, and not necessarily applying configuration _to_
-facts.  Anything that wishes to apply _to_ facts is necessarily a ~profile~,
-because including such a profile would imply configuration updates.
+#+begin_src nix :results none :exports code
+# nixos-profiles/frobnicator-server.nix:
+{ ... }: {
+  services.frobnicator-server.workers = 8;
+}
+#+end_src
+
+
+The exception for modules is anything suffixed with ~-facts~ (e.g.
+~agnostic-facts/nextcloud.nix~).  Facts are always modules, but importing them
+can have effects.  The effects are based on what's actually defined in the
+facts, and generally the module's facts application comes from an ~enable~ being
+set to ~true~.
 
 Facts will be imported on all ~hodix~ managed hosts, and they inspect
-~config.hodix~ to decide what to do.  This is how ~hodix~ applies facts across
-many hosts.  We still call these profiles because they are applying
-configuration, instead of declaring what configuration could be applied.
+~config.hodon~ to decide what to do.  This is how ~hodix~ applies facts across
+many hosts.
 
 Part of this taxonomy is enforced behavior.  Modules and Facts get imported
 automatically, or near-automatically.  Profiles are selectively pulled in.  We
@@ -66,8 +73,8 @@ contribution back to ~hodix~.
 
 *** Defining a Service
 
-For this section, we'll use ~frobnicator~ as our fictitious server.  We'll
-assume a NixOS specific service.
+For this section, we'll use ~frobnicator-server~ as our fictitious server.
+We'll assume a NixOS specific service.
 
 The things that must be accomplished:
 
@@ -75,44 +82,57 @@ The things that must be accomplished:
 2. Define all service's facts needed, if any.
 3. Define the service's configuration, and turn it on.
 
+Optionally we may have other settings that exist outside of facts that would be
+set via profiles.
+
 **** Service Options
 
 These are declared as generically as possible via the appropriate
-~nixos-modules/frobnicate-server.nix~.  This is covered in NixOS documentation.
+~nixos-modules/frobnicator-server.nix~.  This is covered in NixOS documentation.
 
 **** Service Facts
 
-Under ~nixos-facts/frobnicate-server.nix~, define how the service reads in
-Facts.  For example, if ~frobnicate~ needs to connect to another service, such
+Under ~nixos-facts/frobnicator-server.nix~, define how the service reads in
+Facts.  For example, if ~frobnicator-server~ needs to connect to another service, such
 as ~nextcloud~, it will need to query the Facts to determine where ~nextcloud~
 is at, or at the very least the FQDN to use, which it cannot know in any generic
 sense.  Without such facts, an FQDN for ~nextcloud~ can only ever get as
 specific as ~nextcloud.<hodon-name>.hodon.internal~, but it could also be under
 any other name too.
 
-If the service needs to _expose_ new Facts options, that should also be done
-here.  In this way, ~facts~ files works like a Module and a Profile at the same
-time.
+If the service needs to _expose_ new Facts options, that should be done in the
+~agnostic-facts~.
 
 #+begin_src nix :results none :exports code
-# agnostic-facts/frobnicate-server.nix declares frobnicate's facts.
+# agnostic-facts/frobnicator-server.nix declares frobnicator-server's facts.
 { config, lib, ... }:
 {
-  options.hodon.services.frobnicate = service {
-    core = false;
+  options.hodon.services.frobnicator-server = {
+    enable = lib.mkEnableOption "frobnicator-server";
+    hostName = lib.mkOption {
+      type = lib.types.str;
+      default = config.hodon.defaultHostName;
+      description = "The hodon.hosts entry the service is at.";
+    };
     nextcloudUrl = lib.mkOption {
       type = lib.types.str;
       default = "https://nextcloud.${config.hodon.domain}";
-      description = "Where frobnicate reaches Nextcloud.";
+      description = "Where frobnicator-server reaches Nextcloud.";
     };
   };
 }
 
-# nixos-facts/frobnicate-server.nix maps the facts onto the service.
+# nixos-facts/frobnicator-server.nix maps the facts onto the service.
 { config, ... }:
+let
+  cfg = config.hodon.services.frobnicator-server;
+in
 {
-  services.frobnicate.nextcloudUrl =
-    config.hodon.services.frobnicate.nextcloudUrl;
+  services.frobnicator-server = {
+    # The facts place the service, so the host they name turns it on.
+    enable = cfg.enable && cfg.hostName == config.hodix.hostName;
+    nextcloudUrl = cfg.nextcloudUrl;
+  };
 }
 #+end_src
 
@@ -129,23 +149,19 @@ The general hodon is evaluated by various generic needs, and imports all
 
 **** Service Profiles
 
-A profile applies a configuration from the act of including it.  This might also
-apply into facts, since facts are just more options we can set.
+A profile applies a configuration from the act of including it.  Profiles don't
+touch facts and don't declare options.  Profiles are for covering settings that
+that ~hodix~ has no options for, or for covering entire functionality that
+should remain to a host.  In other words, if you need to do plain Nix
+configuration, profiles are the intended area to do it.
 
 #+begin_src nix :results none :exports code
-# nixos-profiles/frobnicate-server.nix:
-{ config, ... }: {
-  services.frobnicate = {
-    enable = true;
-    https = true;
+# nixos-profiles/frobnicator-server.nix:
+{ ... }: {
+  services.frobnicator-server = {
+    workers = 8;
+    authentication = "mTLS";
   };
-  services.https.services.frobnicate.enable = true;
-  hodon.serviceAccounts."${config.hodix.hostName}-frobnicate-server" = {
-    enable = true;
-    consumers = [ config.hodix.hostName ];
-  };
-  hodon.groups.frobnicate-viewers = {};
-  hodon.groups.frobnicate-admins = {};
 }
 #+end_src
 
@@ -219,21 +235,31 @@ instead of relying on a system's support for group nesting.
 **** Service Accounts
 
 #+begin_src nix :results none :exports code
-# In nixos-profiles/nextcloud-server.nix:
-{ config, ... }: {
-  hodon.serviceAccounts = {
-    # Typically defined from the Nextcloud profile.
-    "${config.hodix.hostName}-nextcloud" = {
-      consumers = [ config.hodix.hostName ];
+# facts.nix places Nextcloud.
+{
+  hodon.services.nextcloud.hostName = "shed";
+}
+
+# agnostic-facts/nextcloud.nix derives the account from that placement.
+{ config, lib, ... }:
+let
+  cfg = config.hodon.services.nextcloud;
+in
+{
+  config.hodon.serviceAccounts."${cfg.hostName}-nextcloud" =
+    lib.mkIf cfg.enable {
+      description = "Nextcloud's account on ${cfg.hostName}.";
+      # The host that runs Nextcloud reads the password.  hodix adds the LDAP
+      # host on its own.
+      consumers = [ cfg.hostName ];
     };
-  };
 }
 #+end_src
 
 **** OpenLDAP
 
 A layer exists to map [[*Users][Users]], [[*Groups][Groups]], and [[*Service Accounts][Service Accounts]] to OpenLDAP, in
-conjunction with [[*Secrets: Agenix][Secrets Agenix]].
+conjunction with [[*Secrets][Secrets]].
 
 **** Secrets
 
@@ -243,24 +269,22 @@ secrets, use different names.  Typically this means prefixing with your
 ~hodix.hostName~.
 
 #+begin_src nix :results none :exports code
-{ config, ... }: {
+# Derived by agnostic-facts from the users and service accounts above.
+# Nobody writes these by hand.
+{
   hodon.secrets = {
-    # Derived from the account the Nextcloud profile declares.  Nobody writes
-    # these by hand.
-    "${config.hodix.hostName}-nextcloud-password" = {
-      consumers = [
-        # The LDAP host.  hodix adds it to every account password.
-        "balcony"
-        "shed"
-      ];
-    };
-    # Derived the same way from the frobnicate profile on shed.
-    "${config.hodix.hostName}-frobnicate-server-password" = {
-      consumers = [
-        "balcony"
-        "shed"
-      ];
-    };
+    "shed-nextcloud-password".consumers = [
+      # The LDAP host.  hodix adds it to every account password.
+      "balcony"
+      # The host Nextcloud is at.
+      "shed"
+    ];
+    "shed-frobnicator-server-password".consumers = [
+      "balcony"
+      "shed"
+    ];
+    # A person's password is only ever read by the LDAP host.
+    "ada-password".consumers = [ "balcony" ];
   };
 }
 #+end_src
@@ -292,7 +316,7 @@ A hodon's facts are an ordinary module.  An example configuration:
 {
   hodon = {
     name = "home";
-    defaultHost = "balcony";
+    defaultHostName = "balcony";
     networks.main = {
       vlanId = 10;
       ipv4.cidr = "10.10.0.0/24";
@@ -374,17 +398,12 @@ An admin who is also a user, declared once:
 #+begin_src nix :exports code
 {
   hodon = {
-    users.ada = {
-      fullName = "Ada Lovelace";
-      groups = [
-        "family"
-        "nextcloud-admins"
-      ];
-    };
+    users.ada.fullName = "Ada Lovelace";
     groups = {
-      family = { };
-      nextcloud-admins.groups = [ "nextcloud-users" ];
-      nextcloud-users = { };
+      family.members = [ "ada" ];
+      nextcloud-admins.members = [ "ada" ];
+      # Every admin is a user, so the group is a member.
+      nextcloud-users.groups = [ "nextcloud-admins" ];
     };
   };
 }
