@@ -2,7 +2,7 @@
 {
   hodon = {
     name = "home";
-    defaultHost = "balcony";
+    defaultHostName = "balcony";
     networks = {
       main = {
         vlanId = 10;

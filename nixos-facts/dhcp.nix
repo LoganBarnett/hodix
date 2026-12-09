@@ -7,11 +7,14 @@
 let
   inherit (config) hodon;
   inherit (hodon.services) dhcp dns;
-  here = dhcp.enable && dhcp.host == config.hodix.hostName;
-  dnsHere = dns.enable && dns.host == config.hodix.hostName;
+  here = dhcp.enable && dhcp.hostName == config.hodix.hostName;
+  dnsHere = dns.enable && dns.hostName == config.hodix.hostName;
   host = config.hodix.host;
   resolver =
-    if dns.enable then hodon.hosts.${dns.host}.ipv4.address or null else null;
+    if dns.enable then
+      hodon.hosts.${dns.hostName}.ipv4.address or null
+    else
+      null;
   fixedOn =
     other:
     lib.filterAttrs (

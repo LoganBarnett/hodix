@@ -4,13 +4,13 @@
 let
   inherit (config) hodon;
   ldap = hodon.services.ldap;
-  here = ldap.enable && ldap.host == config.hodix.hostName;
+  here = ldap.enable && ldap.hostName == config.hodix.hostName;
   cfg = config.hodix.ldap.server;
   certificate = config.hodix.tls.certificates.${cfg.fqdn};
 in
 {
   # Declared on every host, so the one serving DNS answers for it.
-  hodix.dns.aliases = lib.mkIf ldap.enable { ldap = ldap.host; };
+  hodix.dns.aliases = lib.mkIf ldap.enable { ldap = ldap.hostName; };
   hodix.ldap.server = lib.mkIf here {
     enable = true;
     baseDn = lib.mkDefault (

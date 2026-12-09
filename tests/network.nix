@@ -337,7 +337,7 @@ in
       let
         configuration = nixos "shed" {
           imports = [ shed ];
-          hodon.services.dhcp.host = "shed";
+          hodon.services.dhcp.hostName = "shed";
         };
       in
       {

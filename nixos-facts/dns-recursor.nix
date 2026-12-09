@@ -5,7 +5,7 @@
 { config, lib, ... }:
 let
   dns = config.hodon.services.dns;
-  here = dns.enable && dns.host == config.hodix.hostName;
+  here = dns.enable && dns.hostName == config.hodix.hostName;
 in
 {
   config = lib.mkIf here {

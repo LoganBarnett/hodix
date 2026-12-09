@@ -39,8 +39,50 @@ let
     };
   home = homeWith { };
   rejects = value: !(builtins.tryEval (builtins.deepSeq value value)).success;
+  failedAssertions =
+    configuration:
+    map (entry: entry.message) (
+      lib.filter (entry: !entry.assertion) configuration.assertions
+    );
+  writesAFact = lib.any (lib.hasInfix "never writes a fact");
 in
 {
+  testAHostCannotWriteAFact = {
+    expr = writesAFact (
+      failedAssertions
+        (homeWith {
+          extraHosts.balcony = {
+            system.stateVersion = "26.05";
+            hodon.groups.rogue = { };
+          };
+        }).nixosConfigurations.balcony.config
+    );
+    expected = true;
+  };
+  testTheMessageNamesTheHostAndTheFact = {
+    expr = lib.any (lib.hasPrefix "`balcony` sets hodon.groups,") (
+      failedAssertions
+        (homeWith {
+          extraHosts.balcony = {
+            system.stateVersion = "26.05";
+            hodon.groups.rogue = { };
+          };
+        }).nixosConfigurations.balcony.config
+    );
+    expected = true;
+  };
+  testAHostAgreesWithTheHodon = {
+    expr = writesAFact (
+      failedAssertions home.nixosConfigurations.balcony.config
+    );
+    expected = false;
+  };
+  testADarwinHostAgreesWithTheHodon = {
+    expr = writesAFact (
+      failedAssertions home.darwinConfigurations.patio.config
+    );
+    expected = false;
+  };
   testEveryManagedHostHasAConfiguration = {
     expr = {
       nixos = lib.attrNames home.nixosConfigurations;
@@ -111,7 +153,7 @@ in
             system = "x86_64-linux";
             interfaces.main.ipv4.address = "10.10.0.10";
           };
-          services.ldap.host = "shed";
+          services.ldap.hostName = "shed";
         };
         extraHosts.shed.system.stateVersion = "26.05";
       }).nixosConfigurations.balcony.config.services.openldap.enable;

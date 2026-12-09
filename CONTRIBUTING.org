@@ -23,8 +23,8 @@ Every API boundary must observe these qualities:
 
 * Support
 
-The MVP supports one shape.  Every service is on, at ~hodon.defaultHost~, on one
-NixOS machine that is the household's network.  The other states that
+The MVP supports one shape.  Every service is on, at ~hodon.defaultHostName~, on
+one NixOS machine that is the household's network.  The other states that
 [[file:USAGE.org::*Services][USAGE - Services]] describes are legal and may well work, and they are not
 fielded.  A ticket needs a reproduction in the supported shape, built from the
 template without rearranging the hodon.

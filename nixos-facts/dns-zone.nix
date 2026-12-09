@@ -5,7 +5,7 @@
 let
   inherit (config) hodon;
   dns = hodon.services.dns;
-  here = dns.enable && dns.host == config.hodix.hostName;
+  here = dns.enable && dns.hostName == config.hodix.hostName;
   named = lib.filterAttrs (_: host: host.ipv4.address != null) hodon.hosts;
   # An alias to an unknown host is reported by the alias module.
   aliases = lib.filterAttrs (

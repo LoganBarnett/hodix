@@ -39,13 +39,13 @@ configuration is working with:
 | Any system                 | agnostic         |
 
 Together you combine these, system first and then module/profile.  So
-~nixos-modules/frobnicator-server.nix~ contains a module whose returned ~attrset~ only
-has ~config~, ~imports~, and ~options~.  Importing it causes no change, and it
-is expected to have already been imported.
+~nixos-modules/frobnicator-server.nix~ contains a module whose returned
+~attrset~ only has ~config~, ~imports~, and ~options~.  Importing it causes no
+change, and it is expected to have already been imported.
 
-A ~nixos-profiles/frobnicator-server.nix~ (yes, you can have both) can set things that
-you don't need tied to facts.  They are just settings that get manifested by
-virtue of importing the file.
+A ~nixos-profiles/frobnicator-server.nix~ (yes, you can have both) can set
+things that you don't need tied to facts.  They are just settings that get
+manifested by virtue of importing the file.
 
 #+begin_src nix :results none :exports code
 # nixos-profiles/frobnicator-server.nix:
@@ -93,12 +93,12 @@ These are declared as generically as possible via the appropriate
 **** Service Facts
 
 Under ~nixos-facts/frobnicator-server.nix~, define how the service reads in
-Facts.  For example, if ~frobnicator-server~ needs to connect to another service, such
-as ~nextcloud~, it will need to query the Facts to determine where ~nextcloud~
-is at, or at the very least the FQDN to use, which it cannot know in any generic
-sense.  Without such facts, an FQDN for ~nextcloud~ can only ever get as
-specific as ~nextcloud.<hodon-name>.hodon.internal~, but it could also be under
-any other name too.
+Facts.  For example, if ~frobnicator-server~ needs to connect to another
+service, such as ~nextcloud~, it will need to query the Facts to determine where
+~nextcloud~ is at, or at the very least the FQDN to use, which it cannot know in
+any generic sense.  Without such facts, an FQDN for ~nextcloud~ can only ever
+get as specific as ~nextcloud.<hodon-name>.hodon.internal~, but it could also be
+under any other name too.
 
 If the service needs to _expose_ new Facts options, that should be done in the
 ~agnostic-facts~.

@@ -98,9 +98,16 @@
       nixosFacts = {
         default = ./nixos-facts/default.nix;
       };
+      # An agnostic facts file declares facts and derives facts from facts.
+      # The hodon-level evaluation imports it along with every host, so there
+      # is one set of facts.
+      agnosticFacts = {
+        default = ./agnostic-facts/default.nix;
+      };
     in
     {
       inherit
+        agnosticFacts
         agnosticModules
         agnosticProfiles
         darwinFacts
@@ -112,6 +119,7 @@
       lib = import ./lib/default.nix {
         inherit lib;
         agnosticModules = [ agnosticModules.default ];
+        agnosticFacts = [ agnosticFacts.default ];
         hostModules = {
           darwin = [
             darwinModules.default

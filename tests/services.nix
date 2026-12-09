@@ -33,19 +33,19 @@ in
 {
   testACoreServiceIsOnAtTheDefaultHost = {
     expr = {
-      inherit (hodon.services.ldap) enable host;
+      inherit (hodon.services.ldap) enable hostName;
     };
     expected = {
       enable = true;
-      host = "balcony";
+      hostName = "balcony";
     };
   };
   testAServiceMovesByOneFact = {
     expr =
       (hodonOf {
         imports = [ shed ];
-        hodon.services.ldap.host = "shed";
-      }).services.ldap.host;
+        hodon.services.ldap.hostName = "shed";
+      }).services.ldap.hostName;
     expected = "shed";
   };
   testGoodServicesHaveNoFailures = {
@@ -53,21 +53,23 @@ in
     expected = [ ];
   };
   testTheDefaultHostMustExist = {
-    expr = fails "hodon.defaultHost names `nope`, which is not in hodon.hosts" {
-      hodon.defaultHost = lib.mkForce "nope";
-    };
+    expr =
+      fails "hodon.defaultHostName names `nope`, which is not in hodon.hosts"
+        {
+          hodon.defaultHostName = lib.mkForce "nope";
+        };
     expected = true;
   };
   testTheDefaultHostMustBeManaged = {
-    expr = fails "hodon.defaultHost names `printer`, which is not managed" {
-      hodon.defaultHost = lib.mkForce "printer";
+    expr = fails "hodon.defaultHostName names `printer`, which is not managed" {
+      hodon.defaultHostName = lib.mkForce "printer";
     };
     expected = true;
   };
   # The services that default to it would each repeat the defect.
   testABadDefaultHostIsReportedOnce = {
     expr = lib.length (failuresOf {
-      hodon.defaultHost = lib.mkForce "nope";
+      hodon.defaultHostName = lib.mkForce "nope";
     });
     expected = 1;
   };
@@ -79,23 +81,24 @@ in
   };
   testAServiceHostMustExist = {
     expr =
-      fails "hodon.services.ldap.host names `nope`, which is not in hodon.hosts"
+      fails
+        "hodon.services.ldap.hostName names `nope`, which is not in hodon.hosts"
         {
-          hodon.services.ldap.host = "nope";
+          hodon.services.ldap.hostName = "nope";
         };
     expected = true;
   };
   # hodix does not manage the host, so someone else runs the service there.
   testAServiceAtAnUnmanagedHostIsKeptByHand = {
     expr = failuresOf {
-      hodon.services.ldap.host = "printer";
+      hodon.services.ldap.hostName = "printer";
     };
     expected = [ ];
   };
   # Nothing runs it there yet, and that is hodix's gap and not the facts'.
   testAServiceAtADarwinHostIsLegal = {
     expr = failuresOf {
-      hodon.services.ldap.host = "patio";
+      hodon.services.ldap.hostName = "patio";
     };
     expected = [ ];
   };
@@ -107,13 +110,13 @@ in
   };
   testAnUnknownServiceIsRejected = {
     expr = rejects (hodonOf {
-      hodon.services.ldpa.host = "balcony";
+      hodon.services.ldpa.hostName = "balcony";
     });
     expected = true;
   };
   testServiceFailuresRejectTheHodon = {
     expr = rejects (hodonOf {
-      hodon.services.ldap.host = "nope";
+      hodon.services.ldap.hostName = "nope";
     });
     expected = true;
   };
@@ -122,18 +125,20 @@ in
     expected = true;
   };
   testLeasesAndNamesAreOnAtTheDefaultHost = {
-    expr = map (service: { inherit (hodon.services.${service}) enable host; }) [
-      "dhcp"
-      "dns"
-    ];
+    expr =
+      map (service: { inherit (hodon.services.${service}) enable hostName; })
+        [
+          "dhcp"
+          "dns"
+        ];
     expected = [
       {
         enable = true;
-        host = "balcony";
+        hostName = "balcony";
       }
       {
         enable = true;
-        host = "balcony";
+        hostName = "balcony";
       }
     ];
   };
@@ -201,7 +206,7 @@ in
       fails "hodon.services.dhcp is at `shed`, which has no fixed address"
         {
           hodon.hosts.shed.system = "x86_64-linux";
-          hodon.services.dhcp.host = "shed";
+          hodon.services.dhcp.hostName = "shed";
         };
     expected = true;
   };
@@ -211,7 +216,7 @@ in
         "hodon.services.dns is at `shed`, which has no fixed address, so DHCP cannot hand it out"
         {
           hodon.hosts.shed.system = "x86_64-linux";
-          hodon.services.dns.host = "shed";
+          hodon.services.dns.hostName = "shed";
         };
     expected = true;
   };
