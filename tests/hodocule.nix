@@ -18,16 +18,13 @@ let
         publicKey = key "p";
         endpoint = "home.example.net:51820";
       };
-      users.ada = {
-        fullName = "Ada Lovelace";
-        groups = [
-          "family"
-          "nextcloud-users"
-        ];
-      };
+      users.ada.fullName = "Ada Lovelace";
       groups = {
-        nextcloud-users = { };
-        family.exported = true;
+        nextcloud-users.members = [ "ada" ];
+        family = {
+          exported = true;
+          members = [ "ada" ];
+        };
       };
     };
   };
@@ -128,7 +125,7 @@ in
     expected = true;
   };
   testExportedGroupKeepsItsMembers = {
-    expr = hodon.groups.family.members;
+    expr = hodon.groups.family.allMembers;
     expected = [ "ada" ];
   };
   testBothEndpointsNullFails = {

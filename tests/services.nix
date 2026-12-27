@@ -1,6 +1,7 @@
 { lib, hodix }:
 let
   inherit (hodix.lib) mkHodon;
+  inherit (import ../lib/options.nix { inherit lib; }) serviceHostName;
 
   hodonOf =
     extra:
@@ -28,9 +29,51 @@ let
     interfaces.main.ipv4.address = "10.10.0.10";
   };
 
+  # A service another facts file declares, with one option of its own.
+  frobnicate =
+    { config, ... }:
+    {
+      options.hodon.services.frobnicate = {
+        enable = lib.mkEnableOption "frobnicate";
+        hostName = serviceHostName config;
+        port = lib.mkOption {
+          type = lib.types.port;
+          default = 8080;
+          description = "Where frobnicate listens.";
+        };
+      };
+    };
+  # A service the facts do not place on a host.
+  beacon.options.hodon.services.beacon.enable = lib.mkEnableOption "beacon";
+
   hodon = hodonOf { };
 in
 {
+  testAServiceWithTheHelperIsOffAtTheDefaultHost = {
+    expr = (hodonOf frobnicate).services.frobnicate;
+    expected = {
+      enable = false;
+      hostName = "balcony";
+      port = 8080;
+    };
+  };
+  testAServiceWithTheHelperGetsTheHostCheck = {
+    expr =
+      fails
+        "hodon.services.frobnicate.hostName names `nope`, which is not in hodon.hosts"
+        {
+          imports = [ frobnicate ];
+          hodon.services.frobnicate.hostName = "nope";
+        };
+    expected = true;
+  };
+  testAServiceWithoutAHostNameIsLeftAlone = {
+    expr = failuresOf {
+      imports = [ beacon ];
+      hodon.services.beacon.enable = true;
+    };
+    expected = [ ];
+  };
   testACoreServiceIsOnAtTheDefaultHost = {
     expr = {
       inherit (hodon.services.ldap) enable hostName;

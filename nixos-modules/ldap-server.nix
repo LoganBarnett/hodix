@@ -17,8 +17,8 @@ let
   cfg = config.hodix.ldap.server;
   port = 636;
   adminDn = "cn=admin,${cfg.baseDn}";
-  passwordSecret = name: "${name}-ldap-password";
-  hashSecret = name: "${name}-ldap-password-hashed";
+  passwordSecret = name: "${name}-password";
+  hashSecret = name: "${name}-password-hashed";
   credentialPath =
     name: "/run/credentials/nix-hapi-ldap.service/${hashSecret name}";
   spaces = count: lib.strings.replicate count " ";
@@ -27,6 +27,8 @@ let
   withDescription =
     description:
     lib.optionalAttrs (description != null) { inherit description; };
+  # A disabled account keeps its entry and nothing else.
+  enabledAccounts = lib.filterAttrs (_: account: account.enable) cfg.accounts;
 
   # slapd stores the classes it is given and the provider compares objectClass
   # as a plain attribute, so each entry declares its whole chain, top included.
@@ -43,7 +45,11 @@ let
         cn = account.fullName;
         sn = name;
         userPassword =
-          if account.managed then
+          if !account.enable then
+            # The shadow lock.  slapd has crypt(3), `!` is not a salt it can
+            # verify, and a managed value puts the lock back on every run.
+            nixHapiLib.mkManaged "{CRYPT}!"
+          else if account.managed then
             nixHapiLib.mkManagedFromPath (credentialPath name)
           else
             nixHapiLib.mkInitialFromPath (credentialPath name);
@@ -71,6 +77,15 @@ let
     { name, ... }:
     {
       options = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = ''
+            Whether the account may bind.  A disabled account keeps its entry
+            with a password nothing verifies against, and has no password
+            secrets.
+          '';
+        };
         fullName = mkOption {
           type = types.str;
           example = "Ada Lovelace";
@@ -127,7 +142,9 @@ let
   # whichever host the account belongs to.
   accountSecrets = name: account: {
     ${passwordSecret name} = {
-      generator.script = "long-passphrase";
+      # A default, since the facts name the same generator on every host that
+      # holds the password and agenix-rekey wants the hosts to agree.
+      generator.script = lib.mkDefault "long-passphrase";
       inherit (account) group;
       shared = true;
       mode = "0440";
@@ -214,7 +231,7 @@ in
           };
         }
       ]
-      ++ lib.mapAttrsToList accountSecrets cfg.accounts
+      ++ lib.mapAttrsToList accountSecrets enabledAccounts
     );
 
     services.openldap = {
@@ -443,7 +460,7 @@ in
       ]
       ++ lib.mapAttrsToList (
         name: _: config.age.secrets.${hashSecret name}.file
-      ) cfg.accounts;
+      ) enabledAccounts;
       serviceConfig = {
         RemainAfterExit = true;
         LoadCredential = [
@@ -452,7 +469,7 @@ in
         ++ lib.mapAttrsToList (
           name: _:
           "${hashSecret name}:${config.age.secrets.${hashSecret name}.path}"
-        ) cfg.accounts;
+        ) enabledAccounts;
         DynamicUser = true;
         PrivateTmp = true;
         ProtectSystem = "strict";

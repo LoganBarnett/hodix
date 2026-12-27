@@ -6,25 +6,19 @@ let
     imports = [ ./home.nix ];
     hodon = {
       users = {
-        ada = {
-          fullName = "Ada Lovelace";
-          groups = [
-            "family"
-            "nextcloud-admins"
-          ];
-        };
-        barbara = {
-          fullName = "Barbara Liskov";
-          groups = [
-            "family"
-            "nextcloud-users"
-          ];
-        };
+        ada.fullName = "Ada Lovelace";
+        barbara.fullName = "Barbara Liskov";
       };
       groups = {
-        family = { };
-        nextcloud-admins.groups = [ "nextcloud-users" ];
-        nextcloud-users = { };
+        family.members = [
+          "ada"
+          "barbara"
+        ];
+        nextcloud-admins.members = [ "ada" ];
+        nextcloud-users = {
+          members = [ "barbara" ];
+          groups = [ "nextcloud-admins" ];
+        };
         empty = { };
       };
     };
@@ -58,33 +52,31 @@ let
   hodon = hodonOf { };
 in
 {
-  testMembersFollowUsers = {
-    expr = hodon.groups.family.members;
+  testAllMembersFollowMembers = {
+    expr = hodon.groups.family.allMembers;
     expected = [
       "ada"
       "barbara"
     ];
   };
-  testMembersFollowGroups = {
-    expr = hodon.groups.nextcloud-users.members;
+  testAllMembersFollowMemberGroups = {
+    expr = hodon.groups.nextcloud-users.allMembers;
     expected = [
       "ada"
       "barbara"
     ];
   };
   testNestingIsOneWay = {
-    expr = hodon.groups.nextcloud-admins.members;
+    expr = hodon.groups.nextcloud-admins.allMembers;
     expected = [ "ada" ];
   };
-  testMembersFollowGroupsAnyDepth = {
+  testAllMembersFollowMemberGroupsAnyDepth = {
     expr =
       (hodonOf {
-        hodon.users.charles = {
-          fullName = "Charles Babbage";
-          groups = [ "staff" ];
-        };
-        hodon.groups.staff.groups = [ "nextcloud-admins" ];
-      }).groups.nextcloud-users.members;
+        hodon.users.charles.fullName = "Charles Babbage";
+        hodon.groups.staff.members = [ "charles" ];
+        hodon.groups.nextcloud-admins.groups = [ "staff" ];
+      }).groups.nextcloud-users.allMembers;
     expected = [
       "ada"
       "barbara"
@@ -92,8 +84,67 @@ in
     ];
   };
   testEmptyGroupHasNoMembers = {
-    expr = hodon.groups.empty.members;
+    expr = hodon.groups.empty.allMembers;
     expected = [ ];
+  };
+  testAllMembersAreSorted = {
+    expr =
+      (hodonOf {
+        hodon.groups.family.members = lib.mkForce [
+          "barbara"
+          "ada"
+        ];
+      }).groups.family.allMembers;
+    expected = [
+      "ada"
+      "barbara"
+    ];
+  };
+  testMembersAreListedOnce = {
+    expr =
+      (hodonOf { hodon.groups.family.members = [ "ada" ]; })
+      .groups.family.members;
+    expected = [
+      "ada"
+      "barbara"
+    ];
+  };
+  testADisabledUserIsInNoGroup = {
+    expr =
+      let
+        groups = (hodonOf { hodon.users.barbara.enable = false; }).groups;
+      in
+      [
+        groups.family.allMembers
+        groups.nextcloud-users.allMembers
+      ];
+    expected = [
+      [ "ada" ]
+      [ "ada" ]
+    ];
+  };
+  testADisabledUserStaysAUser = {
+    expr = (hodonOf { hodon.users.barbara.enable = false; }).users ? barbara;
+    expected = true;
+  };
+  testADisabledGroupAddsNothing = {
+    expr =
+      (hodonOf { hodon.groups.nextcloud-admins.enable = false; })
+      .groups.nextcloud-users.allMembers;
+    expected = [ "barbara" ];
+  };
+  # A disabled group ends the walk, so a group below it is unreachable too.
+  testADisabledGroupHidesWhatIsBelowIt = {
+    expr =
+      (hodonOf {
+        hodon.users.charles.fullName = "Charles Babbage";
+        hodon.groups.staff.members = [ "charles" ];
+        hodon.groups.nextcloud-admins = {
+          enable = false;
+          groups = [ "staff" ];
+        };
+      }).groups.nextcloud-users.allMembers;
+    expected = [ "barbara" ];
   };
   testUserName = {
     expr = hodon.users.ada.name;
@@ -112,15 +163,21 @@ in
     expected = true;
   };
 
-  testUnknownGroupFails = {
-    expr = fails "hodon.groups has no such group" {
-      hodon.users.ada.groups = [ "famly" ];
+  testUnknownUserFails = {
+    expr = fails "hodon.users has no such user" {
+      hodon.groups.family.members = [ "charles" ];
     };
     expected = true;
   };
-  testUnknownGroupNamesTheUser = {
-    expr = fails "hodon.users.ada.groups names `famly`" {
-      hodon.users.ada.groups = [ "famly" ];
+  testUnknownUserNamesTheGroup = {
+    expr = fails "hodon.groups.family.members names `charles`" {
+      hodon.groups.family.members = [ "charles" ];
+    };
+    expected = true;
+  };
+  testUnknownGroupFails = {
+    expr = fails "hodon.groups has no such group" {
+      hodon.groups.family.groups = [ "famly" ];
     };
     expected = true;
   };
@@ -141,7 +198,7 @@ in
     expected = true;
   };
   testCycleStillHasMembers = {
-    expr = (configOf cycle).hodon.groups.a.members;
+    expr = (configOf cycle).hodon.groups.a.allMembers;
     expected = [ ];
   };
   testUserNameMustBeALabel = {
@@ -152,9 +209,15 @@ in
     expr = fails "hodon.groups.Family" { hodon.groups.Family = { }; };
     expected = true;
   };
-  testMembersCannotBeSet = {
+  testAllMembersCannotBeSet = {
     expr = rejects (hodonOf {
-      hodon.groups.family.members = [ "ada" ];
+      hodon.groups.family.allMembers = [ "ada" ];
+    });
+    expected = true;
+  };
+  testAUserNamesNoGroups = {
+    expr = rejects (hodonOf {
+      hodon.users.ada.groups = [ "family" ];
     });
     expected = true;
   };

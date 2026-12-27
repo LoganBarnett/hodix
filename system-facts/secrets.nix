@@ -25,14 +25,38 @@ in
         }.sshHostKey is null, so no secret can be encrypted for the host.";
       }
     ];
-    # The host's SSH key.  We can set this because the installer sets it up
-    # before first boot.  It doesn't need to be in the `/run/agenix` directory,
-    # so we do the kludgey thing and set it as intermediary, even though it is
-    # intermediary to nothing..
-    age.secrets."${host.name}-ssh-host-key" = {
-      generator.script = "ssh-ed25519-with-pub";
-      intermediary = true;
-    };
+    age.secrets = lib.mkMerge [
+      {
+        # The host's SSH key.  We can set this because the installer sets it
+        # up before first boot.  It doesn't need to be in the `/run/agenix`
+        # directory, so we do the kludgey thing and set it as intermediary,
+        # even though it is intermediary to nothing..
+        "${host.name}-ssh-host-key" = {
+          generator.script = "ssh-ed25519-with-pub";
+          intermediary = true;
+        };
+      }
+      # The secrets the facts say this host holds.  A systemd unit reads them
+      # through LoadCredential as root, so no owner or mode is set here.  The
+      # generator is a default so a module that knows the secret better can
+      # say so.
+      (lib.mapAttrs
+        (
+          _: secret:
+          {
+            shared = true;
+          }
+          // lib.optionalAttrs (secret.generator != null) {
+            generator.script = lib.mkDefault secret.generator;
+          }
+        )
+        (
+          lib.filterAttrs (
+            _: secret: lib.elem host.name secret.consumers
+          ) config.hodon.secrets
+        )
+      )
+    ];
     age.rekey = lib.mkIf (cfg.directory != null) {
       storageMode = lib.mkDefault "local";
       secretsDir = lib.mkDefault (cfg.directory + "/issued");

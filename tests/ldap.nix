@@ -10,22 +10,16 @@ let
       {
         hodon = {
           users = {
-            ada = {
-              fullName = "Ada Lovelace";
-              groups = [
-                "family"
-                "nextcloud-admins"
-              ];
-            };
-            barbara = {
-              fullName = "Barbara Liskov";
-              groups = [ "family" ];
-            };
+            ada.fullName = "Ada Lovelace";
+            barbara.fullName = "Barbara Liskov";
           };
           groups = {
-            family = { };
-            nextcloud-admins.groups = [ "nextcloud-users" ];
-            nextcloud-users = { };
+            family.members = [
+              "ada"
+              "barbara"
+            ];
+            nextcloud-admins.members = [ "ada" ];
+            nextcloud-users.groups = [ "nextcloud-admins" ];
             nobody-yet = { };
           };
         };
@@ -99,6 +93,31 @@ let
       ];
     }).config;
   suffix = "dc=home,dc=hodon,dc=internal";
+  # balcony with a disabled person beside an enabled one.
+  locked = balconyWith {
+    hodon.users = {
+      ada.fullName = "Ada Lovelace";
+      charles = {
+        fullName = "Charles Babbage";
+        enable = false;
+      };
+    };
+    hodon.groups.family.members = [
+      "ada"
+      "charles"
+    ];
+  };
+  lockedBase = locked.services.nix-hapi-ldap.servers.ldap.entries.${suffix};
+  lockedUsers = lockedBase.entries."ou=users".entries;
+  # balcony with a service account the facts declare.
+  withAccount = balconyWith {
+    hodon.serviceAccounts.backup = {
+      description = "The backup account.";
+      consumers = [ "balcony" ];
+    };
+  };
+  accountUsers =
+    withAccount.services.nix-hapi-ldap.servers.ldap.entries.${suffix}.entries."ou=users".entries;
   server = balcony.services.nix-hapi-ldap.servers.ldap;
   base = server.entries.${suffix};
   users = base.entries."ou=users".entries;
@@ -229,25 +248,74 @@ in
     expr = groups ? "cn=nobody-yet";
     expected = false;
   };
+  testADisabledPersonKeepsAnEntry = {
+    expr = lockedUsers ? "uid=charles";
+    expected = true;
+  };
+  testADisabledPersonIsLocked = {
+    expr = lockedUsers."uid=charles".userPassword;
+    expected = {
+      __nixhapi = "managed";
+      value = "{CRYPT}!";
+    };
+  };
+  testADisabledPersonIsInNoGroup = {
+    expr = lockedBase.entries."ou=groups".entries."cn=family".member.value;
+    expected = [ "uid=ada,ou=users,${suffix}" ];
+  };
+  testADisabledPersonHasNoPasswordSecrets = {
+    expr = lib.any (lib.hasPrefix "charles-") (
+      lib.attrNames locked.age.secrets
+    );
+    expected = false;
+  };
+  testADisabledPersonIsNotLoaded = {
+    expr = lib.any (lib.hasPrefix "charles-") (
+      locked.systemd.services.nix-hapi-ldap.serviceConfig.LoadCredential
+    );
+    expected = false;
+  };
+  testAServiceAccountFromTheFactsIsManaged = {
+    expr = accountUsers."uid=backup".userPassword.__nixhapi;
+    expected = "managed-from-path";
+  };
+  testAServiceAccountFromTheFactsHasNoMail = {
+    expr = accountUsers."uid=backup" ? mail;
+    expected = false;
+  };
+  testAServiceAccountFromTheFactsCarriesItsDescription = {
+    expr = accountUsers."uid=backup".description.value;
+    expected = "The backup account.";
+  };
+  # The module and the facts both declare it, and the two agree.
+  testAServiceAccountsPasswordIsHeldByTheLdapHost = {
+    expr = {
+      inherit (withAccount.age.secrets."backup-password") shared mode;
+      script = withAccount.age.secrets."backup-password".generator.script;
+    };
+    expected = {
+      shared = true;
+      mode = "0440";
+      script = "long-passphrase";
+    };
+  };
   testEveryAccountHasAPasswordHash = {
-    expr =
-      lib.all (name: balcony.age.secrets ? "${name}-ldap-password-hashed")
-        [
-          "ada"
-          "barbara"
-          "nextcloud-service"
-        ];
+    expr = lib.all (name: balcony.age.secrets ? "${name}-password-hashed") [
+      "ada"
+      "barbara"
+      "nextcloud-service"
+    ];
     expected = true;
   };
   testTheServiceGroupReadsItsOwnSecrets = {
-    expr = balcony.age.secrets."nextcloud-service-ldap-password".group;
+    expr = balcony.age.secrets."nextcloud-service-password".group;
     expected = "nextcloud";
   };
   testEveryHashReachesTheReconciler = {
     expr = lib.all (
       name:
       lib.any (lib.hasPrefix
-        "${name}-ldap-password-hashed:"
+        "${name}-password-hashed:"
       ) balcony.systemd.services.nix-hapi-ldap.serviceConfig.LoadCredential
     ) (lib.attrNames balcony.hodix.ldap.server.accounts);
     expected = true;

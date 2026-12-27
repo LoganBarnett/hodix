@@ -1,7 +1,7 @@
-# Who the hodon knows.  Users name their groups, and a group names the groups
-# it belongs to.  A group's members are derived from both, so membership has
-# one source.  Services and peers read groups and never users.  See the Users
-# and groups section of docs/codebase.org.
+# Who the hodon knows.  A group names its members and the groups that are
+# members of it.  `allMembers` flattens both, so a service reads one list and
+# never a user's record.  See the Users and groups section of
+# docs/codebase.org.
 { config, lib, ... }:
 let
   inherit (lib) mkOption types;
@@ -26,22 +26,25 @@ let
           example = "Ada Lovelace";
           description = "The user's display name.";
         };
-        groups = mkOption {
-          type = types.listOf types.str;
-          default = [ ];
-          example = [ "family" ];
+        enable = mkOption {
+          type = types.bool;
+          default = true;
           description = ''
-            The groups the user belongs to.  Each must exist under
-            hodon.groups.
+            Whether the user may sign in.  A disabled user keeps their record
+            and their LDAP entry, is in no group, and cannot bind.
           '';
         };
       };
     };
 
-  # Every group the named group belongs to, however many steps away.  The walk
-  # skips a group it has seen, so a cycle ends here and is reported below
-  # instead of hanging the evaluation.
-  ancestors =
+  # An unknown name is reported below and counts for nothing here.
+  enabledUser = name: cfg.users.${name}.enable or false;
+  enabledGroup = name: cfg.groups.${name}.enable or false;
+
+  # Every member group below the named group, however many steps away.  The
+  # walk skips a group it has seen, so a cycle ends here and is reported
+  # below instead of hanging the evaluation.
+  descendants =
     let
       go =
         seen: name:
@@ -54,43 +57,83 @@ let
           direct ++ lib.concatMap (go (seen ++ [ name ])) direct;
     in
     name: lib.unique (go [ ] name);
-  belongsTo =
-    user: lib.unique (user.groups ++ lib.concatMap ancestors user.groups);
+
+  # The enabled users of the named group and of every enabled group below it.
+  # A disabled group ends the walk, so nothing below it counts either.  The
+  # result is sorted, since membership is a set and the LDAP entry should not
+  # change when the facts are rearranged.
+  allMembersOf =
+    let
+      go =
+        seen: name:
+        if lib.elem name seen || !enabledGroup name then
+          [ ]
+        else
+          let
+            group = cfg.groups.${name};
+          in
+          lib.filter enabledUser group.members
+          ++ lib.concatMap (go (seen ++ [ name ])) group.groups;
+    in
+    name: lib.sort lib.lessThan (lib.unique (go [ ] name));
 
   groupModule =
     { name, ... }:
     {
       options = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = ''
+            Whether the group exists.  A disabled group has no LDAP entry and
+            adds nothing to the groups it is a member of.
+          '';
+        };
+        members = mkOption {
+          type = types.listOf types.str;
+          default = [ ];
+          apply = lib.unique;
+          example = [ "ada" ];
+          description = ''
+            The users in the group, by name.  Each must exist under
+            hodon.users.  `allMembers` adds the members of the member groups.
+          '';
+        };
         groups = mkOption {
           type = types.listOf types.str;
           default = [ ];
-          example = [ "nextcloud-users" ];
+          apply = lib.unique;
+          example = [ "nextcloud-admins" ];
           description = ''
-            The groups this group belongs to.  Its members are theirs as
-            well.  Each must exist under hodon.groups.
+            The groups that are members of this group.  Their members are its
+            members as well.  Each must exist under hodon.groups.
           '';
         };
-        members = derived {
+        allMembers = derived {
           type = types.listOf types.str;
           description = ''
-            Every user in the group, by name, including those who arrive
-            through another group.  Membership is declared on users and
-            groups, so this cannot be set.
+            Every enabled user in the group, by name, including those who
+            arrive through a member group.  Sorted.  Membership is declared
+            through `members` and `groups`, so this cannot be set.
           '';
-          value = lib.attrNames (
-            lib.filterAttrs (_: user: lib.elem name (belongsTo user)) cfg.users
-          );
+          value = allMembersOf name;
         };
       };
     };
 
+  namesUsers =
+    path: members:
+    map (
+      member:
+      "${path}.members names `${member}`, and hodon.users has no such user."
+    ) (lib.filter (member: !(cfg.users ? ${member})) members);
   namesGroups =
     path: groups:
     map (
       group:
       "${path}.groups names `${group}`, and hodon.groups has no such group."
     ) (lib.filter (group: !(cfg.groups ? ${group})) groups);
-  cyclic = lib.filter (name: lib.elem name (ancestors name)) (
+  cyclic = lib.filter (name: lib.elem name (descendants name)) (
     lib.attrNames cfg.groups
   );
 
@@ -103,8 +146,8 @@ let
     ))
     (lib.concatLists (
       lib.mapAttrsToList (
-        name: user: namesGroups "hodon.users.${name}" user.groups
-      ) cfg.users
+        name: group: namesUsers "hodon.groups.${name}" group.members
+      ) cfg.groups
     ))
     (lib.concatLists (
       lib.mapAttrsToList (
@@ -122,10 +165,7 @@ in
       type = types.attrsOf (types.submodule userModule);
       default = { };
       example = {
-        ada = {
-          fullName = "Ada Lovelace";
-          groups = [ "family" ];
-        };
+        ada.fullName = "Ada Lovelace";
       };
       description = ''
         The hodon's users, by name.  Names are lower-case DNS labels.
@@ -135,14 +175,14 @@ in
       type = types.attrsOf (types.submodule groupModule);
       default = { };
       example = {
-        family = { };
-        nextcloud-admins.groups = [ "nextcloud-users" ];
-        nextcloud-users = { };
+        family.members = [ "ada" ];
+        nextcloud-admins.members = [ "ada" ];
+        nextcloud-users.groups = [ "nextcloud-admins" ];
       };
       description = ''
-        The hodon's groups.  Each maps one to one onto an LDAP group with its
-        members flattened, so groups may nest even when LDAP cannot.  Names
-        are lower-case DNS labels.
+        The hodon's groups.  Each maps one to one onto an LDAP group whose
+        members are its `allMembers`, so groups may nest even when LDAP
+        cannot.  Names are lower-case DNS labels.
       '';
     };
   };

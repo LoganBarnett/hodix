@@ -24,6 +24,9 @@ in
   hodon = suite "hodon" (import ./hodon.nix { inherit lib hodix; });
   hodocule = suite "hodocule" (import ./hodocule.nix { inherit lib hodix; });
   identity = suite "identity" (import ./identity.nix { inherit lib hodix; });
+  service-accounts = suite "service-accounts" (
+    import ./service-accounts.nix { inherit lib hodix; }
+  );
   ipv4 = suite "ipv4" (import ./ipv4.nix { inherit lib; });
   nixos = suite "nixos" (import ./nixos.nix { inherit lib nixpkgs hodix; });
   darwin = suite "darwin" (
