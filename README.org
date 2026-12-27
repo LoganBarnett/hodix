@@ -88,11 +88,8 @@ After editing the facts, we have this:
         macAddresses = [ "00:00:5e:00:53:01" ];
       };
     };
-    users.ada = {
-      fullName = "Ada Lovelace";
-      groups = [ "family" ];
-    };
-    groups.family = { };
+    users.ada.fullName = "Ada Lovelace";
+    groups.family.members = [ "ada" ];
   };
   hodix = {
     tls.root.subject = {
@@ -165,7 +162,7 @@ To test that it all works, login with the user you defined in ~facts.nix~.  You
 can use the following to get the initial password of your user:
 
 #+begin_src sh :results none :exports code
-agenix view secrets/generated/ada-ldap-password.age
+agenix view secrets/generated/ada-password.age
 #+end_src
 
 Once you have logged in successfully, you have demonstrated full functionality.

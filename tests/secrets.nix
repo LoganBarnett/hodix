@@ -95,8 +95,73 @@ let
     }).config;
   # One secret, for the keyless host to hold.
   example.age.secrets.example = { };
+  # A hodon with one person and one hand-written secret two hosts hold.
+  holdingHome = hodix.lib.mkHodon {
+    modules = [
+      ./home.nix
+      {
+        hodon.users.ada.fullName = "Ada Lovelace";
+        hodon.secrets.wifi = {
+          generator = null;
+          consumers = [
+            "balcony"
+            "patio"
+          ];
+        };
+      }
+    ];
+  };
+  holdingBalcony =
+    (nixpkgs.lib.nixosSystem {
+      specialArgs = hodix.lib.specialArgs;
+      modules = [
+        hodix.nixosModules.default
+        ../system-facts/host.nix
+        ../system-facts/secrets.nix
+        (holdingHome.forHost "balcony")
+        settings
+        { system.stateVersion = "26.05"; }
+      ];
+    }).config;
+  holdingPatio =
+    (nix-darwin.lib.darwinSystem {
+      specialArgs = hodix.lib.specialArgs;
+      modules = [
+        hodix.darwinModules.default
+        ../system-facts/host.nix
+        ../system-facts/secrets.nix
+        (holdingHome.forHost "patio")
+        settings
+      ];
+    }).config;
 in
 {
+  testAConsumerHoldsTheSecret = {
+    expr = holdingBalcony.age.secrets ? wifi;
+    expected = true;
+  };
+  testADarwinConsumerHoldsTheSecret = {
+    expr = holdingPatio.age.secrets ? wifi;
+    expected = true;
+  };
+  testAHandWrittenSecretHasNoGenerator = {
+    expr = holdingBalcony.age.secrets.wifi.generator;
+    expected = null;
+  };
+  testAPasswordReachesTheLdapHost = {
+    expr = {
+      inherit (holdingBalcony.age.secrets."ada-password") shared;
+      script = holdingBalcony.age.secrets."ada-password".generator.script;
+    };
+    expected = {
+      shared = true;
+      script = "long-passphrase";
+    };
+  };
+  testAPasswordStaysOffEveryOtherHost = {
+    expr = holdingPatio.age.secrets ? "ada-password";
+    expected = false;
+  };
   testRekeyedSecretsAreStoredPerHost = {
     expr = toString balcony.age.rekey.localStorageDir;
     expected = toString (./fixtures + "/rekeyed/balcony");

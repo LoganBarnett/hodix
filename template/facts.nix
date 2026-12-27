@@ -16,11 +16,8 @@
         macAddresses = [ "00:00:5e:00:53:01" ];
       };
     };
-    users.ada = {
-      fullName = "Ada Lovelace";
-      groups = [ "family" ];
-    };
-    groups.family = { };
+    users.ada.fullName = "Ada Lovelace";
+    groups.family.members = [ "ada" ];
   };
   hodix = {
     tls.root.subject = {

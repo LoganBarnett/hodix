@@ -3,34 +3,38 @@
 { config, lib, ... }:
 let
   inherit (lib) mkOption types;
-  inherit (import ../lib/options.nix { inherit lib; }) ipv4Address;
+  inherit (import ../lib/options.nix { inherit lib; })
+    ipv4Address
+    serviceHostName
+    ;
   cfg = config.hodon;
   known = name: cfg.hosts ? ${name};
 
-  service =
-    { core }:
-    {
-      enable = mkOption {
-        type = types.bool;
-        default = core;
-        description = ''
-          Whether the hodon has the service.  hodix runs it when `hostName`
-          names a host hodix manages, and someone keeps it aligned to the facts
-          by hand otherwise.  False means the hodon does without it.
-        '';
-      };
-      hostName = mkOption {
-        type = types.str;
-        default = cfg.defaultHostName;
-        defaultText = lib.literalMD "`hodon.defaultHostName`";
-        description = "The `hodon.hosts` entry the service is at.";
-      };
+  # What every core service declares.  A core service is on unless the facts
+  # say otherwise.
+  core = {
+    enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Whether the hodon has the service.  hodix runs it when `hostName`
+        names a host hodix manages, and someone keeps it aligned to the facts
+        by hand otherwise.  False means the hodon does without it.
+      '';
     };
+    hostName = serviceHostName config;
+  };
 
+  # A service without a `hostName` is placed some other way, so only the ones
+  # that have one are checked.
   serviceFailures =
     name: service:
     lib.optional
-      (service.hostName != cfg.defaultHostName && !known service.hostName)
+      (
+        service ? hostName
+        && service.hostName != cfg.defaultHostName
+        && !known service.hostName
+      )
       "hodon.services.${name}.hostName names `${
         service.hostName
       }`, which is not in hodon.hosts.";
@@ -98,8 +102,11 @@ in
   imports = [ ./facts.nix ];
 
   options.hodon.services = {
-    dhcp = service { core = true; };
-    dns = service { core = true; } // {
+    dhcp = {
+      inherit (core) enable hostName;
+    };
+    dns = {
+      inherit (core) enable hostName;
       upstream = mkOption {
         type = types.listOf ipv4Address;
         default = [ ];
@@ -182,7 +189,9 @@ in
         };
       };
     };
-    ldap = service { core = true; };
+    ldap = {
+      inherit (core) enable hostName;
+    };
   };
 
   config.hodix.facts.failures =

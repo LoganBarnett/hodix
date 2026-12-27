@@ -17,17 +17,8 @@ Two persons, each in the groups they belong to:
 #+begin_src nix :exports code
 {
   hodon.users = {
-    ada = {
-      fullName = "Ada Lovelace";
-      groups = [
-        "family"
-        "nextcloud-admins"
-      ];
-    };
-    barbara = {
-      fullName = "Barbara Liskov";
-      groups = [ "family" ];
-    };
+    ada.fullName = "Ada Lovelace";
+    barbara.fullName = "Barbara Liskov";
   };
 }
 #+end_src
@@ -46,10 +37,13 @@ Three groups, one of them a role inside another:
 #+begin_src nix :exports code
 {
   hodon.groups = {
-    family = { };
+    family.members = [
+      "ada"
+      "barbara"
+    ];
+    nextcloud-admins.members = [ "ada" ];
     # Nextcloud admins are also Nextcloud users.
-    nextcloud-admins.groups = [ "nextcloud-users" ];
-    nextcloud-users = { };
+    nextcloud-users.groups = [ "nextcloud-admins" ];
   };
 }
 #+end_src
@@ -86,23 +80,17 @@ Given this user and group arrangement:
 {
   hodon = {
     users = {
-      ada = {
-        fullName = "Ada Lovelace";
-        groups = [
-          "family"
-          "nextcloud-admins"
-        ];
-      };
-      barbara = {
-        fullName = "Barbara Liskov";
-        groups = [ "family" ];
-      };
+      ada.fullName = "Ada Lovelace";
+      barbara.fullName = "Barbara Liskov";
     };
     groups = {
-      family = { };
+      family.members = [
+        "ada"
+        "barbara"
+      ];
+      nextcloud-admins.members = [ "ada" ];
       # Nextcloud admins are also Nextcloud users.
-      nextcloud-admins.groups = [ "nextcloud-users" ];
-      nextcloud-users = { };
+      nextcloud-users.groups = [ "nextcloud-admins" ];
     };
   };
 }
@@ -124,16 +112,24 @@ understand what kinds of accounts and memberships they need.
 A service's account and the group it reads:
 
 #+begin_src nix :exports code
-# nixos-facts/nextcloud.nix:
+# facts.nix places Nextcloud.
 {
-  hodix.ldap.server = {
-    accounts.nextcloud = {
-      fullName = "nextcloud";
-      description = "Nextcloud's bind account.";
-      group = "nextcloud";
+  hodon.services.nextcloud.hostName = "shed";
+}
+
+# agnostic-facts/nextcloud.nix derives the account from that placement.
+{ config, lib, ... }:
+let
+  cfg = config.hodon.services.nextcloud;
+in
+{
+  config.hodon.serviceAccounts."${cfg.hostName}-nextcloud" =
+    lib.mkIf cfg.enable {
+      description = "Nextcloud's account on ${cfg.hostName}.";
+      # The host that runs Nextcloud reads the password.  hodix adds the LDAP
+      # host on its own.
+      consumers = [ cfg.hostName ];
     };
-    groups.nextcloud-users.description = "People who can use Nextcloud.";
-  };
 }
 #+end_src
 

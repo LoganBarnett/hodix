@@ -41,6 +41,18 @@ in
       defaultText = lib.literalMD "derived";
     };
 
+  # The `hostName` of a service placed by the facts.  Every such service
+  # defaults to the same host, so the default lives here and the facts file
+  # declares the rest of its options itself.
+  serviceHostName =
+    config:
+    mkOption {
+      type = types.str;
+      default = config.hodon.defaultHostName;
+      defaultText = lib.literalMD "`hodon.defaultHostName`";
+      description = "The `hodon.hosts` entry the service is at.";
+    };
+
   # Nix cannot parse X.509, so this checks the framing and nothing more.
   pemCertificate = lib.mkOptionType {
     name = "pemCertificate";

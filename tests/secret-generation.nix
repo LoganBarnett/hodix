@@ -16,11 +16,8 @@ let
           ./home.nix
           {
             hodon = {
-              users.ada = {
-                fullName = "Ada Lovelace";
-                groups = [ "family" ];
-              };
-              groups.family = { };
+              users.ada.fullName = "Ada Lovelace";
+              groups.family.members = [ "ada" ];
             };
             hodix.tls.root.subject = {
               country = "US";

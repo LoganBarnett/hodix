@@ -19,14 +19,21 @@ in
       )
     );
     fqdn = lib.mkDefault "ldap.${hodon.domain}";
-    accounts = lib.mapAttrs (name: user: {
-      inherit (user) fullName;
-      managed = false;
-      mail = lib.mkDefault [ "${name}@${hodon.domain}" ];
-    }) hodon.users;
-    groups = lib.mapAttrs (_: group: {
-      inherit (group) members;
-    }) hodon.groups;
+    accounts =
+      lib.mapAttrs (name: user: {
+        inherit (user) fullName enable;
+        managed = false;
+        mail = lib.mkDefault [ "${name}@${hodon.domain}" ];
+      }) hodon.users
+      # A service never changes its own password, so the reconciler keeps it.
+      // lib.mapAttrs (name: account: {
+        fullName = name;
+        inherit (account) description;
+        managed = true;
+      }) (lib.filterAttrs (_: account: account.enable) hodon.serviceAccounts);
+    groups = lib.mapAttrs (_: group: { members = group.allMembers; }) (
+      lib.filterAttrs (_: group: group.enable) hodon.groups
+    );
     tls = {
       caCertificateFile = lib.mkDefault config.hodix.tls.rootCertificateFile;
       certificateFile = lib.mkDefault certificate.certificateFile;
