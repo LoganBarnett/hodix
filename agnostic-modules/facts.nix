@@ -11,8 +11,11 @@ let
   inherit (import ../lib/options.nix { inherit lib; })
     dnsLabel
     derived
+    hostName
     internalDomain
     ipv4Address
+    notHostName
+    notHostNames
     notLabel
     notLabels
     sshEd25519PublicKey
@@ -344,6 +347,9 @@ let
   shared = lib.filterAttrs (_: group: lib.length group > 1);
   detached = lib.filter (interface: !hasNetwork interface) interfaces;
   addressGroups = shared (lib.groupBy (interface: interface.address) addressed);
+  # DNS compares names case-insensitively, and a case-insensitive filesystem
+  # would give both hosts one rekeyed directory.
+  caseGroups = shared (lib.groupBy lib.toLower (lib.attrNames cfg.hosts));
   # A trunked gateway presents one MAC on several networks, so only a MAC
   # shared between hosts is a defect.
   macGroups = lib.filterAttrs (_: claims: lib.length (hostsOf claims) > 1) (
@@ -356,9 +362,15 @@ let
   paths = lib.concatMapStringsSep ", " (interface: interface.path);
 
   failures = lib.concatLists [
-    (map (name: "hodon.hosts.${name}: ${notLabel name}") (
-      notLabels (lib.attrNames cfg.hosts)
+    (map (name: "hodon.hosts.${name}: ${notHostName name}") (
+      notHostNames (lib.attrNames cfg.hosts)
     ))
+    (lib.mapAttrsToList (
+      _: names:
+      "${
+        lib.concatMapStringsSep " and " (name: "hodon.hosts.${name}") names
+      } differ only in case, and DNS does not."
+    ) caseGroups)
     (map (name: "hodon.networks.${name}: ${notLabel name}") (
       notLabels (lib.attrNames cfg.networks)
     ))
@@ -482,7 +494,7 @@ in
         '';
       };
       pool = mkOption {
-        type = types.listOf dnsLabel;
+        type = types.listOf hostName;
         default = [ ];
         example = [
           "pine"
@@ -492,7 +504,8 @@ in
         ];
         description = ''
           The names the convention offers.  They are handed out in list order.
-          Hosts are not required to take their names from the pool.
+          Hosts are not required to take their names from the pool.  Each is
+          a host name as `hodon.hosts` takes them.
         '';
       };
       available = derived {
@@ -514,7 +527,8 @@ in
       default = { };
       description = ''
         Every host on the hodon.  This includes hosts hodix does not manage.
-        Names are lower-case DNS labels.
+        A name is what the device announces.  Letters, digits, hyphens, and
+        underscores, starting and ending with a letter or digit.
       '';
     };
   };

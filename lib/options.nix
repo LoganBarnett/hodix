@@ -5,6 +5,10 @@ let
   ipv4 = import ./ipv4.nix { inherit lib; };
   labelPattern = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?";
   isLabel = name: builtins.match labelPattern name != null;
+  # What NixOS accepts for networking.hostName.  RFC 1123 has no underscore,
+  # and a device announces a name with one, so the allowance is NixOS's.
+  hostNamePattern = "[[:alnum:]]([[:alnum:]_-]{0,61}[[:alnum:]])?";
+  isHostName = name: builtins.match hostNamePattern name != null;
   pemBegin = "-----BEGIN CERTIFICATE-----";
   pemEnd = "-----END CERTIFICATE-----";
 in
@@ -16,6 +20,12 @@ in
   dnsLabel = types.strMatching labelPattern;
   notLabel = name: "`${name}` is not a lower-case DNS label.";
   notLabels = names: lib.filter (name: !isLabel name) names;
+  hostName = types.strMatching hostNamePattern;
+  notHostName =
+    name:
+    "`${name}` is not a host name.  Letters, digits, hyphens, and underscores,"
+    + " starting and ending with a letter or digit.";
+  notHostNames = names: lib.filter (name: !isHostName name) names;
 
   # A named type keeps the octet pattern out of error messages.
   ipv4Address = lib.mkOptionType {

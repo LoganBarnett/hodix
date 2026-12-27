@@ -17,8 +17,10 @@ let
   cfg = config.hodix.ldap.server;
   port = 636;
   adminDn = "cn=admin,${cfg.baseDn}";
-  passwordSecret = name: "${name}-password";
-  hashSecret = name: "${name}-password-hashed";
+  # The auth type is in the name, so a login password for the same account
+  # can sit beside it.
+  passwordSecret = name: "${name}-ldap-password";
+  hashSecret = name: "${name}-ldap-password-hashed";
   credentialPath =
     name: "/run/credentials/nix-hapi-ldap.service/${hashSecret name}";
   spaces = count: lib.strings.replicate count " ";

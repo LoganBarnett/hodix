@@ -290,8 +290,8 @@ in
   # The module and the facts both declare it, and the two agree.
   testAServiceAccountsPasswordIsHeldByTheLdapHost = {
     expr = {
-      inherit (withAccount.age.secrets."backup-password") shared mode;
-      script = withAccount.age.secrets."backup-password".generator.script;
+      inherit (withAccount.age.secrets."backup-ldap-password") shared mode;
+      script = withAccount.age.secrets."backup-ldap-password".generator.script;
     };
     expected = {
       shared = true;
@@ -300,22 +300,24 @@ in
     };
   };
   testEveryAccountHasAPasswordHash = {
-    expr = lib.all (name: balcony.age.secrets ? "${name}-password-hashed") [
-      "ada"
-      "barbara"
-      "nextcloud-service"
-    ];
+    expr =
+      lib.all (name: balcony.age.secrets ? "${name}-ldap-password-hashed")
+        [
+          "ada"
+          "barbara"
+          "nextcloud-service"
+        ];
     expected = true;
   };
   testTheServiceGroupReadsItsOwnSecrets = {
-    expr = balcony.age.secrets."nextcloud-service-password".group;
+    expr = balcony.age.secrets."nextcloud-service-ldap-password".group;
     expected = "nextcloud";
   };
   testEveryHashReachesTheReconciler = {
     expr = lib.all (
       name:
       lib.any (lib.hasPrefix
-        "${name}-password-hashed:"
+        "${name}-ldap-password-hashed:"
       ) balcony.systemd.services.nix-hapi-ldap.serviceConfig.LoadCredential
     ) (lib.attrNames balcony.hodix.ldap.server.accounts);
     expected = true;

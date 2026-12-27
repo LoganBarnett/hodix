@@ -150,8 +150,8 @@ in
   };
   testAPasswordReachesTheLdapHost = {
     expr = {
-      inherit (holdingBalcony.age.secrets."ada-password") shared;
-      script = holdingBalcony.age.secrets."ada-password".generator.script;
+      inherit (holdingBalcony.age.secrets."ada-ldap-password") shared;
+      script = holdingBalcony.age.secrets."ada-ldap-password".generator.script;
     };
     expected = {
       shared = true;
@@ -159,7 +159,7 @@ in
     };
   };
   testAPasswordStaysOffEveryOtherHost = {
-    expr = holdingPatio.age.secrets ? "ada-password";
+    expr = holdingPatio.age.secrets ? "ada-ldap-password";
     expected = false;
   };
   testRekeyedSecretsAreStoredPerHost = {
