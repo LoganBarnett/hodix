@@ -363,9 +363,8 @@ facts.  The default profile applies whatever the facts place on a ~managed =
 true~ host.  Hosts are managed by default.  The facts are the ~hodon~ output, so
 scripts read them with ~nix eval~.
 
-[[file:../USAGE.org::*Getting started][USAGE - Getting started]] walks through a new hodon from the template,
-[[file:../USAGE.org::*Services][USAGE - Services]] says how the facts place each service, and
-[[file:../USAGE.org::*Assembling a host by hand][USAGE - Assembling a host by hand]] covers a flake that builds its hosts itself.
+[[file:../USAGE.org::*Getting started][USAGE - Getting started]] walks through a new hodon from the template, and
+[[file:../USAGE.org::*Services][USAGE - Services]] says how the facts place each service.
 
 
 *** Hosts
@@ -379,7 +378,7 @@ Hodon host options are declared in <link>.
 **** Hostnames
 
 A host's name is arbitrary and comes from a convention, so nobody invents one
-and a move changes nothing.  [[file:../USAGE.org::*Naming][USAGE - Naming]] says why and how.
+and a move changes nothing.
 
 *** Internal domain
 
@@ -518,7 +517,6 @@ All of those declared together would look like this:
 
 ~mkHodon~ hands ~agenix-rekey~ the configurations when it is given ~self~, and
 adds a development shell that carries the ~agenix~ command.
-[[file:../USAGE.org::*Assembling a host by hand][USAGE - Assembling a host by hand]] shows a flake doing both itself.
 
 ~agenix generate --rekey --add-to-git~ creates every generated secret encrypts
 them to the destination hosts that use those secrets.

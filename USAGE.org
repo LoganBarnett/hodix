@@ -34,10 +34,14 @@ Every service hodix knows is then running on it.
 * Services
 
 Every service has two facts under ~hodon.services.<name>~.  ~enable~ says
-whether hodix runs it.  ~hostName~ says where it is.  A core service such as the
-directory is on at ~hodon.defaultHostName~ unless the facts say otherwise, so
-the one-machine hodon declares nothing about services.  An optional service is
-off and nowhere until it is given a host.
+whether hodix runs it.  ~hostName~ indicate which host runs the service.  When
+that host is one hodix does not manage, hodix still does everything short of
+running the service.  ~enable = false~ steps hodix aside so another layer can
+take the service's place, and ~hostName~ stays as the reference that layer
+reads.  A core service such as the directory is on at ~hodon.defaultHostName~
+unless the facts say otherwise, so the one-machine hodon declares nothing about
+services.  An optional service is off until it is turned on, and sits at
+~hodon.defaultHostName~ until it is given another host.
 
 To select a host outside of ~hodon.defaultHostName~:
 

@@ -17,9 +17,11 @@ let
       type = types.bool;
       default = true;
       description = ''
-        Whether the hodon has the service.  hodix runs it when `hostName`
-        names a host hodix manages, and someone keeps it aligned to the facts
-        by hand otherwise.  False means the hodon does without it.
+        Whether hodix runs the service.  hodix runs it at `hostName` when that
+        host is one hodix manages, and does everything short of running it
+        otherwise.  False steps hodix aside so another layer can take the
+        service's place, and `hostName` stays as the reference that layer
+        reads.
       '';
     };
     hostName = serviceHostName config;

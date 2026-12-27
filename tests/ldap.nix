@@ -411,4 +411,23 @@ in
     expr = (nixos { hodon.services.ldap.enable = false; }).hodix.dns.aliases;
     expected = { };
   };
+  # hodix does everything short of running the directory there.
+  testALdapServerOnAnUnmanagedHostRunsNowhere = {
+    expr =
+      (nixos {
+        hodon.hosts.clickops-ldap.managed = false;
+        hodon.services.ldap.hostName = "clickops-ldap";
+      }).hodix.ldap.server.enable;
+    expected = false;
+  };
+  testALdapServerOnAnUnmanagedHostKeepsItsAlias = {
+    expr =
+      (nixos {
+        hodon.hosts.clickops-ldap.managed = false;
+        hodon.services.ldap.hostName = "clickops-ldap";
+      }).hodix.dns.aliases;
+    expected = {
+      ldap = "clickops-ldap";
+    };
+  };
 }

@@ -146,10 +146,10 @@ the proof:
 2. [ ] The hodon's root certificate, and the certificates services present under
        it.
 3. [ ] LDAP from the facts.  ~hodon.users~ and ~hodon.groups~ become the
-       directory, with ~members~ already flattened.
-4. [ ] LDAP accounts for services.  A service declares its bind account and its
-       groups in its own file, and the directory host gathers them from every
-       host's configuration.  Nextcloud is the first consumer.
+       directory, with ~allMembers~ already flattened.
+4. [ ] LDAP accounts for services.  A service's facts derive its bind account
+       from where the facts place it, and the directory host reads the same
+       facts.  Nextcloud is the first consumer.
 5. [ ] DHCP from the facts.  A lease per host interface, and the machine handed
        out as the DNS server.
 6. [ ] DNS from the facts.  Every host name, aliases, blocking by profile, the

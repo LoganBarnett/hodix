@@ -86,8 +86,8 @@ Every example in hodix draws on one fictitious set of names:
 
 1. The hodon is ~home~.  Its hosts are places outside a home, since nobody racks
    a server on a balcony.  ~balcony~ is the server and ~patio~ is the laptop.
-   The ~home~ convention exists so the examples follow a real one, and the
-   Naming section of [[file:USAGE.org]] says why a real hodon should pick another.
+   The ~home~ convention exists so the examples follow a real one, and a real
+   hodon should pick another.
 2. People are computer scientists by first name, with initials in order so three
    parties read like Alice, Bob, and Carol.  ~ada~ is Ada Lovelace, ~barbara~ is
    Barbara Liskov, ~charles~ is Charles Babbage, ~dennis~ is Dennis Ritchie, and
