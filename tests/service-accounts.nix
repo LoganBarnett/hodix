@@ -82,27 +82,28 @@ in
     };
   };
   testAnAccountsPasswordReachesItsConsumersAndTheLdapHost = {
-    expr = (hodonOf moved).secrets."shed-frobnicate-password".consumers;
+    expr = (hodonOf moved).secrets."shed-frobnicate-ldap-password".consumers;
     expected = [
       "shed"
       "balcony"
     ];
   };
   testTheLdapHostIsListedOnce = {
-    expr = hodon.secrets."balcony-frobnicate-password".consumers;
+    expr = hodon.secrets."balcony-frobnicate-ldap-password".consumers;
     expected = [ "balcony" ];
   };
   testAPersonsPasswordReachesTheLdapHostAlone = {
-    expr = hodon.secrets."ada-password".consumers;
+    expr = hodon.secrets."ada-ldap-password".consumers;
     expected = [ "balcony" ];
   };
   testAPasswordIsAPassphraseByDefault = {
-    expr = hodon.secrets."ada-password".generator;
+    expr = hodon.secrets."ada-ldap-password".generator;
     expected = "long-passphrase";
   };
   testADisabledPersonHasNoPassword = {
     expr =
-      (hodonOf { hodon.users.ada.enable = false; }).secrets ? "ada-password";
+      (hodonOf { hodon.users.ada.enable = false; }).secrets
+        ? "ada-ldap-password";
     expected = false;
   };
   testADisabledAccountHasNoPassword = {
@@ -111,7 +112,7 @@ in
         imports = [ moved ];
         hodon.serviceAccounts.shed-frobnicate.enable = false;
       }).secrets
-        ? "shed-frobnicate-password";
+        ? "shed-frobnicate-ldap-password";
     expected = false;
   };
   testNoLdapMeansNoUserPasswords = {
@@ -120,7 +121,7 @@ in
         imports = [ on ];
         hodon.services.ldap.enable = false;
       }).secrets
-        ? "ada-password";
+        ? "ada-ldap-password";
     expected = false;
   };
   # The layer that replaces the directory needs something to install.
@@ -129,7 +130,7 @@ in
       (hodonOf {
         imports = [ moved ];
         hodon.services.ldap.enable = false;
-      }).secrets."shed-frobnicate-password".consumers;
+      }).secrets."shed-frobnicate-ldap-password".consumers;
     expected = [ "shed" ];
   };
   # hodix does everything short of running the directory there.
@@ -142,7 +143,7 @@ in
           interfaces.main.ipv4.address = "10.10.0.30";
         };
         hodon.services.ldap.hostName = "clickops-ldap";
-      }).secrets."balcony-frobnicate-password".consumers;
+      }).secrets."balcony-frobnicate-ldap-password".consumers;
     expected = [
       "balcony"
       "clickops-ldap"

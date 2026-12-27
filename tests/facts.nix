@@ -408,9 +408,19 @@ in
     };
     expected = true;
   };
-  testUpperCaseHostNameFails = {
-    expr = fails "hodon.hosts.WYZEC1: `WYZEC1` is not a lower-case DNS label" {
-      hodon.hosts.WYZEC1 = { };
+  testAHostIsNamedAsItAnnouncesItself = {
+    expr = fails "ESP_45248A" { hodon.hosts.ESP_45248A.managed = false; };
+    expected = false;
+  };
+  testAHostNameStartsWithALetterOrDigit = {
+    expr = fails "hodon.hosts.-esp: `-esp` is not a host name" {
+      hodon.hosts."-esp" = { };
+    };
+    expected = true;
+  };
+  testHostNamesDifferingOnlyInCaseFail = {
+    expr = fails "Printer and hodon.hosts.printer differ only in case" {
+      hodon.hosts.Printer = { };
     };
     expected = true;
   };

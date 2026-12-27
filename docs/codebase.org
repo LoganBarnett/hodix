@@ -273,18 +273,18 @@ secrets, use different names.  Typically this means prefixing with your
 # Nobody writes these by hand.
 {
   hodon.secrets = {
-    "shed-nextcloud-password".consumers = [
+    "shed-nextcloud-ldap-password".consumers = [
       # The LDAP host.  hodix adds it to every account password.
       "balcony"
       # The host Nextcloud is at.
       "shed"
     ];
-    "shed-frobnicator-server-password".consumers = [
+    "shed-frobnicator-server-ldap-password".consumers = [
       "balcony"
       "shed"
     ];
     # A person's password is only ever read by the LDAP host.
-    "ada-password".consumers = [ "balcony" ];
+    "ada-ldap-password".consumers = [ "balcony" ];
   };
 }
 #+end_src

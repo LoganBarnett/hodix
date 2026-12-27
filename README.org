@@ -162,7 +162,7 @@ To test that it all works, login with the user you defined in ~facts.nix~.  You
 can use the following to get the initial password of your user:
 
 #+begin_src sh :results none :exports code
-agenix view secrets/generated/ada-password.age
+agenix view secrets/generated/ada-ldap-password.age
 #+end_src
 
 Once you have logged in successfully, you have demonstrated full functionality.

@@ -35,7 +35,7 @@ let
 
   password =
     name: consumers:
-    lib.nameValuePair "${name}-password" {
+    lib.nameValuePair "${name}-ldap-password" {
       consumers = consumers ++ lib.optional ldap.enable ldap.hostName;
     };
   passwords =
