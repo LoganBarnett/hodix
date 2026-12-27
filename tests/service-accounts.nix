@@ -114,13 +114,39 @@ in
         ? "shed-frobnicate-password";
     expected = false;
   };
-  testNoLdapMeansNoPasswords = {
+  testNoLdapMeansNoUserPasswords = {
     expr =
       (hodonOf {
         imports = [ on ];
         hodon.services.ldap.enable = false;
-      }).secrets;
-    expected = { };
+      }).secrets
+        ? "ada-password";
+    expected = false;
+  };
+  # The layer that replaces the directory needs something to install.
+  testNoLdapLeavesAServiceItsPassword = {
+    expr =
+      (hodonOf {
+        imports = [ moved ];
+        hodon.services.ldap.enable = false;
+      }).secrets."shed-frobnicate-password".consumers;
+    expected = [ "shed" ];
+  };
+  # hodix does everything short of running the directory there.
+  testAnUnmanagedLdapHostStillHoldsThePasswords = {
+    expr =
+      (hodonOf {
+        imports = [ on ];
+        hodon.hosts.clickops-ldap = {
+          managed = false;
+          interfaces.main.ipv4.address = "10.10.0.30";
+        };
+        hodon.services.ldap.hostName = "clickops-ldap";
+      }).secrets."balcony-frobnicate-password".consumers;
+    expected = [
+      "balcony"
+      "clickops-ldap"
+    ];
   };
   testAHandWrittenSecretHasNoGenerator = {
     expr =

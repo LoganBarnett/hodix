@@ -1,7 +1,9 @@
 # The hodon's secrets and the hosts that hold each.  A password is derived
-# here for every enabled user and service account, and the LDAP host holds
-# them all, since it hashes them.  system-facts/secrets.nix turns the ones a
-# host holds into agenix secrets.  See the Secrets section of
+# here for every enabled user and service account.  The LDAP host holds them
+# all when hodix runs the directory, since it hashes them.  Without it a
+# service keeps its own password, so the layer that replaces the directory has
+# something to install, and a user has none.  system-facts/secrets.nix turns
+# the ones a host holds into agenix secrets.  See the Secrets section of
 # docs/codebase.org.
 { config, lib, ... }:
 let
@@ -34,14 +36,15 @@ let
   password =
     name: consumers:
     lib.nameValuePair "${name}-password" {
-      consumers = consumers ++ [ ldap.hostName ];
+      consumers = consumers ++ lib.optional ldap.enable ldap.hostName;
     };
-  passwords = lib.optionalAttrs ldap.enable (
-    lib.mapAttrs' (name: _: password name [ ]) (enabled cfg.users)
+  passwords =
+    lib.optionalAttrs ldap.enable (
+      lib.mapAttrs' (name: _: password name [ ]) (enabled cfg.users)
+    )
     // lib.mapAttrs' (name: account: password name account.consumers) (
       enabled cfg.serviceAccounts
-    )
-  );
+    );
 
   # The default host and the LDAP host are reported once elsewhere, so they
   # are skipped here.
