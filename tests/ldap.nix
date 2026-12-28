@@ -362,6 +362,28 @@ in
       }).services.openldap.enable;
     expected = false;
   };
+  # A client reads where the server is from the option the server reads.
+  testAnotherHostKnowsWhereTheServerIs = {
+    expr =
+      let
+        client = balconyWith {
+          hodon.hosts.shed = {
+            system = "x86_64-linux";
+            interfaces.main.ipv4.address = "10.10.0.10";
+          };
+          hodon.services.ldap.hostName = "shed";
+        };
+      in
+      {
+        inherit (client.hodix.ldap.server) baseDn fqdn;
+        certificates = lib.attrNames client.hodix.tls.certificates;
+      };
+    expected = {
+      baseDn = suffix;
+      fqdn = "ldap.home.hodon.internal";
+      certificates = [ ];
+    };
+  };
   testAnLdapServerKeptByHandRunsNowhere = {
     expr =
       (balconyWith {
