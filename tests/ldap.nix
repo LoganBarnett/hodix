@@ -124,7 +124,9 @@ let
   groups = base.entries."ou=groups".entries;
   # The flattened form the reconciler is handed, keyed by DN.
   wire = balcony.services.nix-hapi.trees.ldap.desiredState.ldap.entries;
-  mdb = balcony.services.openldap.settings.children."olcDatabase={1}mdb".attrs;
+  slapd = balcony.services.openldap.settings.children;
+  mdb = slapd."olcDatabase={1}mdb".attrs;
+  frontend = slapd."olcDatabase={-1}frontend".attrs;
   # The module alone, as a hodon with its own PKI runs it.  It sees no facts.
   bare =
     (nixpkgs.lib.nixosSystem {
@@ -177,6 +179,10 @@ in
   testTheAdminSitsUnderTheSuffix = {
     expr = mdb.olcRootDN;
     expected = "cn=admin,${suffix}";
+  };
+  testTheRootDseIsReadableByEveryone = {
+    expr = lib.head frontend.olcAccess;
+    expected = ''{0}to dn.base="" by * read'';
   };
   testTheReconcilerBindsAsTheAdmin = {
     expr = server.provider.bindDn.value;

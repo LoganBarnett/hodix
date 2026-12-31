@@ -17,6 +17,8 @@ let
   cfg = config.hodix.ldap.server;
   port = 636;
   adminDn = "cn=admin,${cfg.baseDn}";
+  # The identity SASL EXTERNAL gives root when it connects over ldapi.
+  localRootDn = "uidNumber=0+gidNumber=0,cn=peercred,cn=external,cn=auth";
   # The auth type is in the name, so a login password for the same account
   # can sit beside it.
   passwordSecret = name: "${name}-ldap-password";
@@ -285,8 +287,17 @@ in
               # The hash scheme comes from a loadable module, so the setting
               # belongs to the frontend database and not to cn=config.
               olcPasswordHash = "{ARGON2}";
+              # The reconciler learns what it owns from namingContexts in the
+              # root DSE, and directory browsers read the schema before they
+              # show an entry.  Neither holds a secret.
               olcAccess = [
-                "{0}to * by dn.exact=uidNumber=0+gidNumber=0,cn=peercred,cn=external,cn=auth manage stop by * none stop"
+                ''{0}to dn.base="" by * read''
+                ''{1}to dn.base="cn=Subschema" by * read''
+                (lib.concatStringsSep "\n${spaces 20}" [
+                  "{2}to *"
+                  "by dn.exact=${localRootDn} manage stop"
+                  "by * none stop"
+                ])
               ];
             };
           };
