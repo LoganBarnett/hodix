@@ -42,6 +42,16 @@ in
         ;
     }
   );
+  ssh = suite "ssh" (
+    import ./ssh.nix {
+      inherit
+        lib
+        nix-darwin
+        nixpkgs
+        hodix
+        ;
+    }
+  );
   tls = suite "tls" (
     import ./tls.nix {
       inherit

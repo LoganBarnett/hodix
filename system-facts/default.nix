@@ -4,6 +4,7 @@
   imports = [
     ./host.nix
     ./secrets.nix
+    ./ssh.nix
     ./tls.nix
   ];
 }
